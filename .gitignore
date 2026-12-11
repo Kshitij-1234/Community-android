@@ -1,0 +1,19 @@
+# Gradle & Android
+*.iml
+.gradle/
+/local.properties
+/.idea/
+.DS_Store
+/build/
+*/build/
+/captures/
+.cxx/
+.kotlin/
+
+# Keystores & Secrets
+*.jks
+*.keystore
+.env
+.env.*
+!.env.example
+google-services.json
