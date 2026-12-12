@@ -1,0 +1,257 @@
+package com.community.android.data
+
+import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.auth.providers.builtin.Email
+import io.github.jan.supabase.auth.status.SessionStatus
+import io.github.jan.supabase.auth.user.UserInfo
+import io.github.jan.supabase.postgrest.postgrest
+import io.github.jan.supabase.postgrest.query.Columns
+import io.github.jan.supabase.postgrest.query.Count
+import io.github.jan.supabase.postgrest.query.Order
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+
+sealed interface SignUpOutcome {
+    data object LoggedIn : SignUpOutcome
+    data object NeedsVerification : SignUpOutcome
+    data object AlreadyExists : SignUpOutcome
+}
+
+/** Repository encapsulating Supabase Auth, Postgrest queries, and atomic Postgres RPCs. */
+class CommunityRepository(
+    private val supabase: SupabaseClient = SupabaseClientProvider.client
+) {
+
+    val sessionStatus: StateFlow<SessionStatus> = supabase.auth.sessionStatus
+
+    fun currentUser(): UserInfo? = supabase.auth.currentUserOrNull()
+
+    fun currentUserDisplayName(user: UserInfo? = currentUser()): String {
+        val fullName = user?.userMetadata?.get("full_name")?.jsonPrimitive?.content
+        return fullName?.takeIf { it.isNotBlank() }
+            ?: user?.email?.substringBefore("@")
+            ?: "Explorer"
+    }
+
+    suspend fun signIn(emailInput: String, passwordInput: String) {
+        supabase.auth.signInWith(Email) {
+            email = emailInput.trim()
+            password = passwordInput
+        }
+    }
+
+    /** Distinguishes immediate login, email confirmation required, and existing accounts. */
+    suspend fun signUp(fullName: String, emailInput: String, passwordInput: String): SignUpOutcome {
+        return try {
+            val user = supabase.auth.signUpWith(Email) {
+                email = emailInput.trim()
+                password = passwordInput
+                data = buildJsonObject {
+                    put("full_name", fullName.trim())
+                }
+            }
+            when {
+                supabase.auth.currentSessionOrNull() != null -> SignUpOutcome.LoggedIn
+                user?.identities.isNullOrEmpty() -> SignUpOutcome.AlreadyExists
+                else -> SignUpOutcome.NeedsVerification
+            }
+        } catch (e: Exception) {
+            if (e.message?.contains("user_already_exists", ignoreCase = true) == true ||
+                e.message?.contains("already registered", ignoreCase = true) == true
+            ) {
+                SignUpOutcome.AlreadyExists
+            } else {
+                throw e
+            }
+        }
+    }
+
+    suspend fun signOut() {
+        supabase.auth.signOut()
+    }
+
+    suspend fun fetchExperiences(): List<Experience> {
+        return supabase.postgrest
+            .from("experiences")
+            .select {
+                order("created_at", Order.DESCENDING)
+            }
+            .decodeList()
+    }
+
+    suspend fun fetchExperienceById(id: String): Experience? {
+        return supabase.postgrest
+            .from("experiences")
+            .select {
+                filter { eq("id", id) }
+            }
+            .decodeSingleOrNull()
+    }
+
+    suspend fun fetchExperiencesByHost(hostId: String): List<Experience> {
+        return supabase.postgrest
+            .from("experiences")
+            .select {
+                filter { eq("host_id", hostId) }
+                order("created_at", Order.DESCENDING)
+            }
+            .decodeList()
+    }
+
+    suspend fun createExperience(
+        title: String,
+        category: String,
+        location: String,
+        hostName: String,
+        pricePerPerson: Double,
+        imageUrl: String,
+        description: String
+    ): Experience {
+        val user = currentUser() ?: error("You must be signed in to host an experience.")
+        val insert = NewExperienceInsert(
+            title = title.trim(),
+            category = category.trim(),
+            location = location.trim(),
+            hostName = hostName.trim(),
+            pricePerPerson = pricePerPerson,
+            imageUrl = imageUrl.trim(),
+            description = description.trim(),
+            hostId = user.id
+        )
+        return supabase.postgrest
+            .from("experiences")
+            .insert(insert) { select() }
+            .decodeSingle()
+    }
+
+    suspend fun fetchReviews(experienceId: String): List<Review> {
+        return supabase.postgrest
+            .from("reviews")
+            .select {
+                filter { eq("experience_id", experienceId) }
+                order("created_at", Order.DESCENDING)
+            }
+            .decodeList()
+    }
+
+    suspend fun submitReview(experienceId: String, rating: Int, comment: String) {
+        val userName = currentUserDisplayName()
+        supabase.postgrest.rpc(
+            function = "submit_review_atomic",
+            parameters = buildJsonObject {
+                put("p_experience_id", experienceId)
+                put("p_rating", rating)
+                put("p_comment", comment.trim())
+                put("p_user_name", userName)
+            }
+        )
+    }
+
+    suspend fun createBooking(
+        experienceId: String,
+        bookingDate: String,
+        guestCount: Int
+    ): Booking {
+        return supabase.postgrest.rpc(
+            function = "create_booking_atomic",
+            parameters = buildJsonObject {
+                put("p_experience_id", experienceId)
+                put("p_booking_date", bookingDate)
+                put("p_guest_count", guestCount)
+            }
+        ).decodeSingle()
+    }
+
+    suspend fun cancelBooking(bookingId: String) {
+        supabase.postgrest.rpc(
+            function = "cancel_booking_atomic",
+            parameters = buildJsonObject {
+                put("p_booking_id", bookingId)
+            }
+        )
+    }
+
+    suspend fun fetchMyBookings(): List<BookingWithExperience> {
+        val user = currentUser() ?: return emptyList()
+        return supabase.postgrest
+            .from("bookings")
+            .select(
+                Columns.raw(
+                    "id, experience_id, user_id, booking_date, guest_count, total_price, status, created_at, " +
+                        "experience:experiences(id, title, location, image_url, price_per_person, host_name, host_id)"
+                )
+            ) {
+                filter { eq("user_id", user.id) }
+                order("booking_date", Order.ASCENDING)
+            }
+            .decodeList()
+    }
+
+    suspend fun isFollowingHost(hostId: String): Boolean {
+        val user = currentUser() ?: return false
+        val row = supabase.postgrest
+            .from("host_follows")
+            .select {
+                filter {
+                    eq("follower_id", user.id)
+                    eq("host_id", hostId)
+                }
+            }
+            .decodeSingleOrNull<HostFollowRow>()
+        return row != null
+    }
+
+    suspend fun fetchHostFollowerCount(hostId: String): Long {
+        val result = supabase.postgrest
+            .from("host_follows")
+            .select {
+                count(Count.EXACT)
+                filter { eq("host_id", hostId) }
+            }
+        return result.countOrNull() ?: 0L
+    }
+
+    suspend fun toggleFollowHost(hostId: String): Boolean {
+        return supabase.postgrest.rpc(
+            function = "toggle_follow_host",
+            parameters = buildJsonObject {
+                put("p_host_id", hostId)
+            }
+        ).decodeAs()
+    }
+
+    suspend fun fetchFollowedHosts(): List<FollowedHostSummary> {
+        val user = currentUser() ?: return emptyList()
+        val follows = supabase.postgrest
+            .from("host_follows")
+            .select {
+                filter { eq("follower_id", user.id) }
+                order("created_at", Order.DESCENDING)
+            }
+            .decodeList<HostFollowRow>()
+
+        val hostIds = follows.map { it.hostId }
+        if (hostIds.isEmpty()) return emptyList()
+
+        val hostExperiences = supabase.postgrest
+            .from("experiences")
+            .select {
+                filter { isIn("host_id", hostIds) }
+            }
+            .decodeList<Experience>()
+
+        val grouped = hostExperiences.groupBy { it.hostId }
+        return hostIds.map { hid ->
+            val list = grouped[hid].orEmpty()
+            FollowedHostSummary(
+                id = hid,
+                name = list.firstOrNull()?.hostName ?: "Community Host",
+                experienceCount = list.size,
+                category = list.firstOrNull()?.category ?: "Local Guides"
+            )
+        }
+    }
+}

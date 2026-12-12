@@ -1,0 +1,641 @@
+package com.community.android.ui.screens
+
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.StarBorder
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SelectableDates
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import com.community.android.data.Booking
+import com.community.android.data.CommunityRepository
+import com.community.android.data.Experience
+import com.community.android.data.Review
+import com.community.android.ui.components.CategoryBadge
+import com.community.android.ui.components.ErrorBanner
+import com.community.android.ui.components.UserInitialAvatar
+import com.community.android.ui.components.formatInr
+import com.community.android.ui.components.toReadableMessage
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
+import java.util.Locale
+import kotlin.math.roundToInt
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ExperienceDetailScreen(
+    experienceId: String,
+    repository: CommunityRepository,
+    isAuthenticated: Boolean,
+    onBack: () -> Unit,
+    onOpenHost: (String) -> Unit,
+    onRequireAuth: () -> Unit,
+    onOpenBookings: () -> Unit
+) {
+    var experience by remember { mutableStateOf<Experience?>(null) }
+    var reviews by remember { mutableStateOf<List<Review>>(emptyList()) }
+    var isFollowing by remember { mutableStateOf(false) }
+    var isLoading by remember { mutableStateOf(true) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+
+    val currentUserId = repository.currentUser()?.id
+
+    fun reloadDetail() {
+        scope.launch {
+            isLoading = true
+            errorMessage = null
+            try {
+                coroutineScope {
+                    val expDeferred = async { repository.fetchExperienceById(experienceId) }
+                    val revDeferred = async { repository.fetchReviews(experienceId) }
+                    val loadedExp = expDeferred.await()
+                    val loadedReviews = revDeferred.await()
+                    experience = loadedExp
+                    reviews = loadedReviews
+                    if (isAuthenticated && loadedExp?.hostId != null && loadedExp.hostId != currentUserId) {
+                        isFollowing = repository.isFollowingHost(loadedExp.hostId)
+                    }
+                }
+            } catch (e: Exception) {
+                errorMessage = e.toReadableMessage("Failed to load experience.")
+            } finally {
+                isLoading = false
+            }
+        }
+    }
+
+    LaunchedEffect(experienceId, isAuthenticated) { reloadDetail() }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(experience?.title ?: "Experience", maxLines = 1) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    }
+                }
+            )
+        }
+    ) { padding ->
+        if (isLoading) {
+            Box(
+                modifier = Modifier.fillMaxSize().padding(padding),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator()
+            }
+            return@Scaffold
+        }
+
+        val exp = experience
+        if (exp == null) {
+            Column(modifier = Modifier.fillMaxSize().padding(padding).padding(20.dp)) {
+                ErrorBanner(errorMessage ?: "Experience not found.")
+            }
+            return@Scaffold
+        }
+
+        val isOwnHost = currentUserId != null && currentUserId == exp.hostId
+        val avgRating = if (reviews.isNotEmpty()) reviews.map { it.rating }.average() else exp.rating
+        val totalReviews = if (reviews.isNotEmpty()) reviews.size else exp.reviewsCount
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+        ) {
+            AsyncImage(
+                model = exp.imageUrl,
+                contentDescription = exp.title,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxWidth().height(250.dp)
+            )
+
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    CategoryBadge(exp.category)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.Star, null, tint = Color(0xFFFBBF24), modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            text = String.format(Locale.US, "%.1f (%d reviews)", avgRating, totalReviews),
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
+                }
+
+                Text(text = exp.title, style = MaterialTheme.typography.headlineMedium)
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        Icons.Default.LocationOn,
+                        null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = exp.location,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                // Host Banner
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(16.dp))
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable(enabled = exp.hostId != null) {
+                            exp.hostId?.let(onOpenHost)
+                        },
+                    color = MaterialTheme.colorScheme.surface
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            UserInitialAvatar(name = exp.hostName)
+                            Spacer(Modifier.width(12.dp))
+                            Column {
+                                Text("Hosted by", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(exp.hostName, style = MaterialTheme.typography.titleMedium)
+                            }
+                        }
+                        if (!isOwnHost && exp.hostId != null) {
+                            OutlinedButton(
+                                onClick = {
+                                    if (!isAuthenticated) {
+                                        onRequireAuth()
+                                        return@OutlinedButton
+                                    }
+                                    val previous = isFollowing
+                                    isFollowing = !previous
+                                    scope.launch {
+                                        try {
+                                            isFollowing = repository.toggleFollowHost(exp.hostId)
+                                        } catch (e: Exception) {
+                                            isFollowing = previous
+                                            errorMessage = e.toReadableMessage("Failed to update follow.")
+                                        }
+                                    }
+                                }
+                            ) {
+                                Text(if (isFollowing) "Following" else "Follow")
+                            }
+                        }
+                    }
+                }
+
+                if (!exp.description.isNullOrBlank()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("About this experience", style = MaterialTheme.typography.titleLarge)
+                        Text(
+                            text = exp.description,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                errorMessage?.let { ErrorBanner(it) }
+
+                BookingSection(
+                    experience = exp,
+                    isAuthenticated = isAuthenticated,
+                    isOwnHost = isOwnHost,
+                    repository = repository,
+                    onRequireAuth = onRequireAuth,
+                    onOpenBookings = onOpenBookings
+                )
+
+                ReviewsSection(
+                    experienceId = exp.id,
+                    reviews = reviews,
+                    currentUserId = currentUserId,
+                    isAuthenticated = isAuthenticated,
+                    isOwnHost = isOwnHost,
+                    repository = repository,
+                    onRequireAuth = onRequireAuth,
+                    onReviewSubmitted = { reloadDetail() }
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun BookingSection(
+    experience: Experience,
+    isAuthenticated: Boolean,
+    isOwnHost: Boolean,
+    repository: CommunityRepository,
+    onRequireAuth: () -> Unit,
+    onOpenBookings: () -> Unit
+) {
+    val tomorrow = remember { LocalDate.now().plusDays(1) }
+    var selectedDate by remember { mutableStateOf(tomorrow) }
+    var showDatePicker by remember { mutableStateOf(false) }
+    var guestCount by remember { mutableIntStateOf(2) }
+    var isBooking by remember { mutableStateOf(false) }
+    var bookingError by remember { mutableStateOf<String?>(null) }
+    var confirmedBooking by remember { mutableStateOf<Booking?>(null) }
+    val scope = rememberCoroutineScope()
+
+    val basePrice = experience.pricePerPerson * guestCount
+    val platformFee = (basePrice * 0.10).roundToInt().toDouble()
+    val totalPrice = basePrice + platformFee
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(20.dp)),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Bottom
+            ) {
+                Text(
+                    text = "${formatInr(experience.pricePerPerson)} / person",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Text("10% platform fee included", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+
+            if (isOwnHost) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "You are hosting this experience.",
+                        modifier = Modifier.padding(12.dp),
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                }
+            } else {
+                OutlinedButton(
+                    onClick = { showDatePicker = true },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Icon(Icons.Default.CalendarToday, null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Date: $selectedDate")
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Guests (1–20)", style = MaterialTheme.typography.titleMedium)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = { if (guestCount > 1) guestCount-- }) {
+                            Icon(Icons.Default.Remove, contentDescription = "Decrease guests")
+                        }
+                        Text(
+                            text = guestCount.toString(),
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.padding(horizontal = 8.dp)
+                        )
+                        IconButton(onClick = { if (guestCount < 20) guestCount++ }) {
+                            Icon(Icons.Default.Add, contentDescription = "Increase guests")
+                        }
+                    }
+                }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+
+                PriceRow("Base (${formatInr(experience.pricePerPerson)} × $guestCount)", formatInr(basePrice))
+                PriceRow("Platform Fee (10%)", formatInr(platformFee))
+                PriceRow("Total", formatInr(totalPrice), bold = true)
+
+                bookingError?.let { ErrorBanner(it) }
+
+                Button(
+                    onClick = {
+                        if (!isAuthenticated) {
+                            onRequireAuth()
+                            return@Button
+                        }
+                        bookingError = null
+                        isBooking = true
+                        scope.launch {
+                            try {
+                                confirmedBooking = repository.createBooking(
+                                    experienceId = experience.id,
+                                    bookingDate = selectedDate.toString(),
+                                    guestCount = guestCount
+                                )
+                            } catch (e: Exception) {
+                                bookingError = e.toReadableMessage("Booking failed.")
+                            } finally {
+                                isBooking = false
+                            }
+                        }
+                    },
+                    enabled = !isBooking,
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    if (isBooking) {
+                        CircularProgressIndicator(color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 2.dp)
+                    } else {
+                        Text(if (isAuthenticated) "Reserve Spot" else "Sign In to Book")
+                    }
+                }
+            }
+        }
+    }
+
+    if (showDatePicker) {
+        val minMillis = LocalDate.now().atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+        val pickerState = rememberDatePickerState(
+            initialSelectedDateMillis = selectedDate.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
+            selectableDates = object : SelectableDates {
+                override fun isSelectableDate(utcTimeMillis: Long): Boolean = utcTimeMillis >= minMillis
+            }
+        )
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    pickerState.selectedDateMillis?.let { millis ->
+                        selectedDate = Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate()
+                    }
+                    showDatePicker = false
+                }) { Text("OK") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) { Text("Cancel") }
+            }
+        ) {
+            DatePicker(state = pickerState)
+        }
+    }
+
+    confirmedBooking?.let { booking ->
+        AlertDialog(
+            onDismissRequest = { confirmedBooking = null },
+            title = { Text("Booking Confirmed") },
+            text = {
+                Text(
+                    "${experience.title}\n" +
+                        "Date: ${booking.bookingDate}\n" +
+                        "Guests: ${booking.guestCount}\n" +
+                        "Total: ${formatInr(booking.totalPrice)}"
+                )
+            },
+            confirmButton = {
+                Button(onClick = {
+                    confirmedBooking = null
+                    onOpenBookings()
+                }) {
+                    Text("View My Bookings")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmedBooking = null }) { Text("Done") }
+            }
+        )
+    }
+}
+
+@Composable
+private fun PriceRow(label: String, value: String, bold: Boolean = false) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(
+            text = label,
+            style = if (bold) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium,
+            fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal
+        )
+        Text(
+            text = value,
+            style = if (bold) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium,
+            fontWeight = if (bold) FontWeight.ExtraBold else FontWeight.SemiBold,
+            color = if (bold) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+        )
+    }
+}
+
+@Composable
+private fun ReviewsSection(
+    experienceId: String,
+    reviews: List<Review>,
+    currentUserId: String?,
+    isAuthenticated: Boolean,
+    isOwnHost: Boolean,
+    repository: CommunityRepository,
+    onRequireAuth: () -> Unit,
+    onReviewSubmitted: () -> Unit
+) {
+    val existingReview = remember(reviews, currentUserId) {
+        reviews.firstOrNull { it.userId == currentUserId }
+    }
+    var rating by remember(existingReview) { mutableIntStateOf(existingReview?.rating ?: 5) }
+    var comment by remember(existingReview) { mutableStateOf(existingReview?.comment ?: "") }
+    var isSubmitting by remember { mutableStateOf(false) }
+    var reviewError by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Traveler Reviews (${reviews.size})", style = MaterialTheme.typography.titleLarge)
+
+        when {
+            !isAuthenticated -> {
+                OutlinedButton(onClick = onRequireAuth, modifier = Modifier.fillMaxWidth()) {
+                    Text("Sign In to Write a Review")
+                }
+            }
+            isOwnHost -> {
+                Text(
+                    text = "Hosts cannot review their own experiences.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            else -> {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(16.dp)),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            text = if (existingReview == null) "Leave a Review" else "Update Your Review",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        Row {
+                            for (star in 1..5) {
+                                IconButton(onClick = { rating = star }) {
+                                    Icon(
+                                        imageVector = if (star <= rating) Icons.Default.Star else Icons.Outlined.StarBorder,
+                                        contentDescription = "$star stars",
+                                        tint = Color(0xFFFBBF24)
+                                    )
+                                }
+                            }
+                        }
+                        OutlinedTextField(
+                            value = comment,
+                            onValueChange = { comment = it },
+                            label = { Text("Share your experience (min 5 chars)") },
+                            minLines = 2,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        reviewError?.let { ErrorBanner(it) }
+                        Button(
+                            onClick = {
+                                if (comment.trim().length < 5) {
+                                    reviewError = "Write at least 5 characters."
+                                    return@Button
+                                }
+                                reviewError = null
+                                isSubmitting = true
+                                scope.launch {
+                                    try {
+                                        repository.submitReview(experienceId, rating, comment)
+                                        onReviewSubmitted()
+                                    } catch (e: Exception) {
+                                        reviewError = e.toReadableMessage("Failed to submit review.")
+                                    } finally {
+                                        isSubmitting = false
+                                    }
+                                }
+                            },
+                            enabled = !isSubmitting,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(if (existingReview == null) "Post Review" else "Save Review")
+                        }
+                    }
+                }
+            }
+        }
+
+        reviews.forEach { review ->
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(14.dp)),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            UserInitialAvatar(name = review.userName, size = 32.dp)
+                            Spacer(Modifier.width(8.dp))
+                            Text(review.userName, style = MaterialTheme.typography.titleMedium)
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Star, null, tint = Color(0xFFFBBF24), modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(2.dp))
+                            Text("${review.rating}/5", style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                    Text(
+                        text = review.comment,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    }
+}

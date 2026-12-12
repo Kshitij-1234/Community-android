@@ -26,25 +26,33 @@ This repo **reuses the Supabase PostgreSQL + Auth backend** from `../community-a
 
 - [x] **Separate Repository Initialized** (`/home/kshitij/community-android`) with isolated files, Git history, `.gitignore`, and living `ROADMAP.md`.
 - [x] **Shared Supabase Config Linked** (`local.properties` wired to `../community-app/.env.local` keys without committing secrets).
+- [x] **Architecture & Design Tokens Locked:**
+  - Palette matches website (`#faf8f5` / `#234c36` light, `#0e120f` / `#34d399` dark + 3-way System/Light/Dark toggle).
+  - Bottom Navigation Bar: `Explore`, `Bookings`, `Host`, `Profile`.
+  - Backend logic decoupled via `SECURITY INVOKER` Supabase Postgres RPCs.
+- [x] **Milestone 0 Complete — Build & APK Verified:**
+  - JDK 17 (`17.0.21.1`) + Gradle `8.11.1` wrapper (`./gradlew`) + `compileSdk = 36` verified.
+  - `./gradlew assembleDebug` succeeded (`app/build/outputs/apk/debug/app-debug.apk`).
+- [x] **Supabase RPC Migration Authored** (`supabase/migrations/20261211_android_rpcs.sql` — `create_booking_atomic`, `cancel_booking_atomic`, `submit_review_atomic`, `toggle_follow_host`).
+- [x] **Milestone 2 Screens & Data Layer Built & Compiled:**
+  - `SupabaseClientProvider`, `CommunityRepository`, `Models`, `ThemePreferences`, `CommunityTheme` (exact website light/dark colors + 3-way switcher).
+  - `ExploreScreen` (live catalog, instant search, 8 category chips), `AuthScreen` (email/password + calm existing-account switch + deep-link auto-login), `ExperienceDetailScreen` (booking widget + 10% fee + reviews + follow), `HostProfileScreen`, `CreateExperienceScreen`, `BookingsDashboardScreen`, `ProfileScreen`.
 
 ---
 
 ## 2. Active & Upcoming Milestones
 
 ### Milestone 0 — Build & Toolchain Readiness
-- [ ] Install JDK 17/21 (`java`/`javac` currently missing from `PATH`) and generate Gradle wrapper (`./gradlew`).
-- [ ] Verify clean debug build (`./gradlew assembleDebug`) against `/home/kshitij/Android/Sdk`.
-- [ ] Lock UI design tokens (theme colors, typography, navigation pattern) before writing Compose UI screens.
+- [x] Install JDK 17 (`17.0.21.1`) and generate Gradle wrapper (`./gradlew`).
+- [x] Verify clean debug build (`./gradlew assembleDebug`) against `/home/kshitij/Android/Sdk`.
 
 ### Milestone 1 — Backend Decoupling (Supabase RPCs)
-- [ ] Add `create_booking_atomic(...)` Postgres RPC (10% commission calculation, future-date check, host self-booking block).
-- [ ] Add `toggle_follow_host(...)` and `submit_review(...)` RPCs or verify direct RLS-protected table calls from `supabase-kt`.
+- [x] Author `create_booking_atomic`, `cancel_booking_atomic`, `submit_review_atomic`, and `toggle_follow_host` SQL migration.
+- [x] Execute `supabase/migrations/20261211_android_rpcs.sql` in Supabase Dashboard SQL Editor.
 
 ### Milestone 2 — Core Mobile Parity (Auth, Explore, Detail, Booking)
-- [ ] Supabase Auth (Sign In, Sign Up, encrypted session persistence).
-- [ ] Experience Explorer (live catalog, category chips, search).
-- [ ] Experience Detail, Host Profile, Follow toggle, Reviews, and Booking flow.
-- [ ] Traveler & Host Dashboard (My Bookings + My Hosted Experiences).
+- [x] Compiled APK ready for Auth, Explore, Detail, Host Profile, Follow, Reviews, Bookings, Host Create, Dashboard, and 3-way Theme.
+- [ ] Runtime verification on Android emulator/device after Milestone 1 SQL execution.
 
 ### Milestone 3 — Standout 3rd-Year Non-CRUD Pillars *(Pick 2–3 to Lock Scope)*
 - [ ] **Option A — Offline-First QR Ticket Wallet:** Room DB local cache + signed/verifiable QR pass that works without network on treks/camps, plus background WorkManager sync.
@@ -63,4 +71,9 @@ This repo **reuses the Supabase PostgreSQL + Auth backend** from `../community-a
 
 ## 4. Progress Log
 
+- **2026-12-12 (6):** Removed Google OAuth button per user choice (Option B: instant Email/Password auth), keeping `community://auth-callback` deep-link auto-login and calm duplicate-account switching.
+- **2026-12-12 (5):** Added Google OAuth (`Continue with Google`), `community://auth-callback` PKCE deep link (`AndroidManifest.xml` + `MainActivity.handleDeeplinks`), calm duplicate-account handling (`SignUpOutcome`), and verified `assembleDebug` (`53s`).
+- **2026-12-11 (4):** Executed `20261211_android_rpcs.sql` in Supabase SQL Editor (Milestone 1 complete) and tuned `gradle.properties` (`org.gradle.daemon=false`, `-Xmx1280m`) to keep RAM low.
+- **2026-12-11 (3):** Bootstrapped Gradle `8.11.1` wrapper (`./gradlew`), pinned `compileSdk = 36` / `supabase = 3.1.4` / `coil = 3.1.0`, fixed 2 Kotlin type mismatches, and verified `./gradlew assembleDebug` builds `app-debug.apk`.
+- **2026-12-11 (2):** Wrote Supabase RPC migration (`20261211_android_rpcs.sql`), website-matched Compose theme + 3-way DataStore toggle, `CommunityRepository`, and all 7 Milestone 2 Android screens (`Explore`, `Auth`, `Detail` with booking + reviews, `HostProfile`, `CreateExperience`, `BookingsDashboard`, `Profile`). Pending JDK 17 install and SQL execution.
 - **2026-12-11:** Created `/home/kshitij/community-android` repo skeleton, `.gitignore`, `README.md`, Gradle configuration, and living `ROADMAP.md` linked to the existing Supabase backend.
