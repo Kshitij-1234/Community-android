@@ -117,7 +117,7 @@ class CommunityRepository(
         category: String,
         location: String,
         hostName: String,
-        pricePerPerson: Double,
+        pricePerPerson: Int,
         imageUrl: String,
         description: String,
         maxGuests: Int = 10

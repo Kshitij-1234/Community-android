@@ -162,7 +162,7 @@ fun CreateExperienceScreen(
 
         OutlinedTextField(
             value = priceText,
-            onValueChange = { priceText = it },
+            onValueChange = { input -> priceText = input.filter { it.isDigit() } },
             label = { Text("Price Per Person (₹)") },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -214,14 +214,14 @@ fun CreateExperienceScreen(
         Button(
             onClick = {
                 errorMessage = null
-                val price = priceText.toDoubleOrNull()
+                val price = priceText.toIntOrNull()
                 val maxGuests = maxGuestsText.toIntOrNull()
                 if (title.isBlank() || location.isBlank() || hostName.isBlank() || imageUrl.isBlank()) {
                     errorMessage = "Fill in title, location, host name, and image URL."
                     return@Button
                 }
-                if (price == null || price <= 0.0) {
-                    errorMessage = "Enter a valid positive price per person."
+                if (price == null || price <= 0) {
+                    errorMessage = "Enter a valid whole-number price per person."
                     return@Button
                 }
                 if (maxGuests == null || maxGuests < 1 || maxGuests > 50) {
