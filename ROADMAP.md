@@ -85,6 +85,7 @@ This repo **reuses the Supabase PostgreSQL + Auth backend** from `../community-a
 
 ## 4. Progress Log
 
+- **2026-12-16 (16):** Applied Golden-Hour Trail palette (`#FF6B35` → `#F59E0B` Sunset gradients + `#10B981` Emerald + Obsidian/Ivory), spring-bounce `GradientActionButton`s, interactive Host Story Highlight viewer, live scarcity/going counts, trip countdown badges (`Today!`/`In X days`), VIP Entry Pass header, and `ConfettiBurstOverlay` on booking & check-in.
 - **2026-12-16 (15):** Redesigned navigation & Home feed after Instagram reference: Home feed (top `+`/brand/ticket bar + Host Stories rail + full-bleed FeedPostCards), dedicated Chats & Search tabs, Profile + Host tabs, 7 new SVG nav icons (`ic_nav_*.xml`), and floating frosted glass 5-icon pill dock with hover/press-hold name tooltips.
 - **2026-12-16 (14):** Tuned entire UI for `360x800` (`9:20`) mobile portrait ratio: `16:10` / `16:9` `aspectRatio` photo cards, equal-width 4-tab pill switcher in Bookings, above-the-fold Explore header, readable `15sp` body scale, and scrollable Profile settings.
 - **2026-12-16 (13):** Applied `frontend-design` pass (editorial hierarchy on Explore with featured lead card, open hairline sections on Detail & Profile, reserved glassmorphism for photo overlays & booking passbook, removed generic `•` chains & all-caps labels).

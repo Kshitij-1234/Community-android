@@ -1,5 +1,8 @@
 package com.community.android.ui.screens
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -14,15 +17,21 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -38,9 +47,12 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import coil3.compose.AsyncImage
 import com.community.android.R
 import com.community.android.data.CommunityRepository
@@ -48,9 +60,14 @@ import com.community.android.data.Experience
 import com.community.android.ui.components.ErrorBanner
 import com.community.android.ui.components.ExperienceShimmerCard
 import com.community.android.ui.components.FeedPostCard
+import com.community.android.ui.components.GlassPhotoPill
+import com.community.android.ui.components.GradientActionButton
 import com.community.android.ui.components.LocalUiFeedback
 import com.community.android.ui.components.UserInitialAvatar
+import com.community.android.ui.components.formatInr
 import com.community.android.ui.components.toReadableMessage
+import com.community.android.ui.theme.SunriseCoral
+import com.community.android.ui.theme.SunsetGradient
 import kotlinx.coroutines.launch
 
 /** Instagram-inspired Home Feed: top action bar, Host Stories rail, and full-width feed posts. */
@@ -70,6 +87,7 @@ fun ExploreScreen(
     val currentUserId = repository.currentUser()?.id
     var allExperiences by remember { mutableStateOf<List<Experience>>(emptyList()) }
     var followedHostIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var activeStoryExperience by remember { mutableStateOf<Experience?>(null) }
     var isLoading by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
@@ -150,9 +168,7 @@ fun ExploreScreen(
 
         // Stories-style Host Highlights Rail
         item {
-            val storyRing = Brush.linearGradient(
-                colors = listOf(Color(0xFF34D399), Color(0xFF234C36), Color(0xFFF59E0B))
-            )
+            val storyRing = SunsetGradient
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(14.dp)
@@ -185,14 +201,14 @@ fun ExploreScreen(
                                     .size(22.dp)
                                     .align(Alignment.BottomEnd)
                                     .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.primary)
+                                    .background(SunsetGradient)
                                     .border(2.dp, MaterialTheme.colorScheme.background, CircleShape),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     painter = painterResource(R.drawable.ic_plus),
                                     contentDescription = "Add hosting",
-                                    tint = MaterialTheme.colorScheme.onPrimary,
+                                    tint = Color.White,
                                     modifier = Modifier.size(13.dp)
                                 )
                             }
@@ -217,7 +233,7 @@ fun ExploreScreen(
                             .width(72.dp)
                             .clickable {
                                 feedback?.click()
-                                onOpenHostProfile(hostId)
+                                activeStoryExperience = exp
                             }
                     ) {
                         Box(
@@ -294,6 +310,144 @@ fun ExploreScreen(
                     }
                 )
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
+            }
+        }
+    }
+
+    activeStoryExperience?.let { storyExp ->
+        HostStoryHighlightDialog(
+            experience = storyExp,
+            onDismiss = { activeStoryExperience = null },
+            onClaimSpot = {
+                activeStoryExperience = null
+                onOpenExperience(storyExp.id)
+            },
+            onViewHost = {
+                activeStoryExperience = null
+                storyExp.hostId?.let(onOpenHostProfile)
+            }
+        )
+    }
+}
+
+@Composable
+private fun HostStoryHighlightDialog(
+    experience: Experience,
+    onDismiss: () -> Unit,
+    onClaimSpot: () -> Unit,
+    onViewHost: () -> Unit
+) {
+    val progress = remember(experience.id) { Animatable(0f) }
+    LaunchedEffect(experience.id) {
+        progress.snapTo(0f)
+        progress.animateTo(1f, animationSpec = tween(durationMillis = 5500, easing = LinearEasing))
+        onDismiss()
+    }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Box(modifier = Modifier.fillMaxSize().background(Color(0xFF0B0D0C))) {
+            AsyncImage(
+                model = experience.imageUrl,
+                contentDescription = experience.title,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(Color(0x99000000), Color.Transparent, Color(0xDD0B0D0C))
+                        )
+                    )
+            )
+
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    LinearProgressIndicator(
+                        progress = { progress.value },
+                        color = SunriseCoral,
+                        trackColor = Color.White.copy(alpha = 0.25f),
+                        modifier = Modifier.fillMaxWidth().height(3.dp).clip(CircleShape)
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.clickable(onClick = onViewHost)
+                        ) {
+                            UserInitialAvatar(name = experience.hostName, size = 40.dp)
+                            Spacer(Modifier.width(10.dp))
+                            Column {
+                                Text(
+                                    text = experience.hostName,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = Color.White
+                                )
+                                Text(
+                                    text = experience.location,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = Color.White.copy(alpha = 0.8f)
+                                )
+                            }
+                        }
+                        IconButton(onClick = onDismiss) {
+                            Icon(Icons.Default.Close, contentDescription = "Close", tint = Color.White)
+                        }
+                    }
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    GlassPhotoPill {
+                        Text(
+                            text = "${experience.category} · ${formatInr(experience.pricePerPerson)} / person",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = Color.White
+                        )
+                    }
+                    Text(
+                        text = experience.title,
+                        style = MaterialTheme.typography.headlineLarge,
+                        color = Color.White
+                    )
+                    if (!experience.description.isNullOrBlank()) {
+                        Text(
+                            text = experience.description,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Color.White.copy(alpha = 0.88f),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedButton(
+                            onClick = onViewHost,
+                            modifier = Modifier.weight(1f).height(50.dp),
+                            shape = RoundedCornerShape(16.dp)
+                        ) {
+                            Text("Host profile", color = Color.White)
+                        }
+                        GradientActionButton(
+                            text = "Claim your spot",
+                            onClick = onClaimSpot,
+                            modifier = Modifier.weight(1.4f)
+                        )
+                    }
+                }
             }
         }
     }

@@ -57,6 +57,8 @@ import com.community.android.ui.screens.ExploreScreen
 import com.community.android.ui.screens.HostProfileScreen
 import com.community.android.ui.screens.ProfileScreen
 import com.community.android.ui.screens.SearchScreen
+import com.community.android.ui.theme.SunriseCoral
+import com.community.android.ui.theme.SunsetGradient
 import com.community.android.ui.theme.ThemeMode
 import io.github.jan.supabase.auth.status.SessionStatus
 
@@ -281,14 +283,14 @@ private fun FloatingInstagramDock(
 ) {
     val dockFill = Brush.linearGradient(
         colors = listOf(
-            Color(0xE6141A16),
-            Color(0xD90E120F)
+            Color(0xEE141816),
+            Color(0xE00B0D0C)
         )
     )
     val dockRim = Brush.linearGradient(
         colors = listOf(
-            Color.White.copy(alpha = 0.28f),
-            Color.White.copy(alpha = 0.10f)
+            SunriseCoral.copy(alpha = 0.40f),
+            Color.White.copy(alpha = 0.14f)
         )
     )
 
@@ -322,7 +324,9 @@ private fun FloatingInstagramDock(
                         .size(48.dp)
                         .clip(CircleShape)
                         .background(
-                            if (selected) Color.White.copy(alpha = 0.16f) else Color.Transparent
+                            if (selected) SunsetGradient else Brush.linearGradient(
+                                listOf(Color.Transparent, Color.Transparent)
+                            )
                         )
                         .clickable(
                             interactionSource = interactionSource,
@@ -335,8 +339,8 @@ private fun FloatingInstagramDock(
                     Icon(
                         painter = painterResource(dest.iconRes),
                         contentDescription = dest.label,
-                        tint = if (selected) Color(0xFF34D399) else Color.White.copy(alpha = 0.85f),
-                        modifier = Modifier.size(24.dp)
+                        tint = if (selected) Color.White else Color.White.copy(alpha = 0.84f),
+                        modifier = Modifier.size(23.dp)
                     )
                 }
             }

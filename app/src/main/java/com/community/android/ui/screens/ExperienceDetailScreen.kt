@@ -72,14 +72,18 @@ import com.community.android.data.CommunityRepository
 import com.community.android.data.Experience
 import com.community.android.data.Review
 import com.community.android.ui.components.CategoryBadge
+import com.community.android.ui.components.ConfettiBurstOverlay
 import com.community.android.ui.components.ErrorBanner
 import com.community.android.ui.components.GlassPhotoPill
 import com.community.android.ui.components.GlassSurface
+import com.community.android.ui.components.GradientActionButton
 import com.community.android.ui.components.LocalUiFeedback
 import com.community.android.ui.components.ShimmerBox
 import com.community.android.ui.components.UserInitialAvatar
 import com.community.android.ui.components.formatInr
+import com.community.android.ui.components.formatTripCountdown
 import com.community.android.ui.components.toReadableMessage
+import com.community.android.ui.theme.SunriseCoral
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -450,25 +454,31 @@ private fun BookingSection(
                 }
 
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = if (isSoldOut) {
-                        MaterialTheme.colorScheme.error.copy(alpha = 0.12f)
-                    } else {
-                        MaterialTheme.colorScheme.primaryContainer
+                    shape = RoundedCornerShape(12.dp),
+                    color = when {
+                        isSoldOut -> MaterialTheme.colorScheme.error.copy(alpha = 0.14f)
+                        remainingSpots != null && remainingSpots!! <= 4 -> SunriseCoral.copy(alpha = 0.16f)
+                        else -> MaterialTheme.colorScheme.primaryContainer
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {
+                    val goingCount = remainingSpots?.let { (experience.maxGuests - it).coerceAtLeast(0) } ?: 0
                     val statusText = when {
-                        isCheckingSpots -> "Checking available spots for $selectedDate..."
-                        remainingSpots == null -> "Capacity: up to ${experience.maxGuests} guests/day"
-                        remainingSpots == 0 -> "Sold out for $selectedDate (0 of ${experience.maxGuests} spots left)"
-                        else -> "$remainingSpots of ${experience.maxGuests} spots left for $selectedDate"
+                        isCheckingSpots -> "Checking spots for $selectedDate..."
+                        remainingSpots == null -> "Up to ${experience.maxGuests} guests per day"
+                        remainingSpots == 0 -> "Sold out for $selectedDate ($goingCount going)"
+                        remainingSpots!! <= 4 -> "$goingCount going — only $remainingSpots spots left!"
+                        else -> "$goingCount going, $remainingSpots of ${experience.maxGuests} spots open"
                     }
                     Text(
                         text = statusText,
                         style = MaterialTheme.typography.labelMedium,
-                        color = if (isSoldOut) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                        color = when {
+                            isSoldOut -> MaterialTheme.colorScheme.error
+                            remainingSpots != null && remainingSpots!! <= 4 -> SunriseCoral
+                            else -> MaterialTheme.colorScheme.onPrimaryContainer
+                        },
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
                     )
                 }
 
@@ -511,11 +521,19 @@ private fun BookingSection(
 
                 bookingError?.let { ErrorBanner(it) }
 
-                Button(
+                GradientActionButton(
+                    text = when {
+                        isBooking -> "Locking your spot..."
+                        !isAuthenticated -> "Sign in to claim spot"
+                        isSoldOut -> "Sold out for this date"
+                        else -> "Claim your spot"
+                    },
+                    enabled = !isBooking && !isSoldOut,
+                    modifier = Modifier.fillMaxWidth(),
                     onClick = {
                         if (!isAuthenticated) {
                             onRequireAuth()
-                            return@Button
+                            return@GradientActionButton
                         }
                         bookingError = null
                         isBooking = true
@@ -535,23 +553,8 @@ private fun BookingSection(
                                 isBooking = false
                             }
                         }
-                    },
-                    enabled = !isBooking && !isSoldOut,
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    if (isBooking) {
-                        CircularProgressIndicator(color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 2.dp)
-                    } else {
-                        Text(
-                            when {
-                                !isAuthenticated -> "Sign in to reserve"
-                                isSoldOut -> "Sold out for this date"
-                                else -> "Reserve spot"
-                            }
-                        )
                     }
-                }
+                )
             }
         }
     }
@@ -583,30 +586,39 @@ private fun BookingSection(
     }
 
     confirmedBooking?.let { booking ->
-        AlertDialog(
-            onDismissRequest = { confirmedBooking = null },
-            title = { Text("Booking Confirmed") },
-            text = {
-                Text(
-                    "${experience.title}\n" +
-                        "Date: ${booking.bookingDate}\n" +
-                        "Guests: ${booking.guestCount}\n" +
-                        "Total: ${formatInr(booking.totalPrice)}" +
-                        if (booking.checkinCode.isNotBlank()) "\nCheck-in Code: ${booking.checkinCode}" else ""
-                )
-            },
-            confirmButton = {
-                Button(onClick = {
-                    confirmedBooking = null
-                    onOpenBookings()
-                }) {
-                    Text("View My Bookings")
+        Box(modifier = Modifier.fillMaxSize()) {
+            ConfettiBurstOverlay(visible = true)
+            AlertDialog(
+                onDismissRequest = { confirmedBooking = null },
+                title = { Text("You're going!") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(experience.title, style = MaterialTheme.typography.titleMedium)
+                        Text("${booking.bookingDate} (${formatTripCountdown(booking.bookingDate)})")
+                        Text("${booking.guestCount} ${if (booking.guestCount == 1) "guest" else "guests"} · Total ${formatInr(booking.totalPrice)}")
+                        if (booking.checkinCode.isNotBlank()) {
+                            Text(
+                                text = "Check-in code: ${booking.checkinCode}",
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                },
+                confirmButton = {
+                    GradientActionButton(
+                        text = "View ticket pass",
+                        onClick = {
+                            confirmedBooking = null
+                            onOpenBookings()
+                        }
+                    )
+                },
+                dismissButton = {
+                    TextButton(onClick = { confirmedBooking = null }) { Text("Done") }
                 }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmedBooking = null }) { Text("Done") }
-            }
-        )
+            )
+        }
     }
 }
 

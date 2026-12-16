@@ -1,16 +1,23 @@
 package com.community.android.ui.components
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -37,10 +44,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -55,9 +65,18 @@ import coil3.compose.AsyncImage
 import com.community.android.R
 import com.community.android.data.EXPERIENCE_CATEGORIES
 import com.community.android.data.Experience
+import com.community.android.ui.theme.ElectricEmerald
+import com.community.android.ui.theme.SunriseCoral
+import com.community.android.ui.theme.SunsetGradient
+import com.community.android.ui.theme.WarmAmber
 import java.text.NumberFormat
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 import java.util.Locale
+import kotlin.math.cos
 import kotlin.math.roundToLong
+import kotlin.math.sin
+import kotlin.random.Random
 
 private val inrFormatter = NumberFormat.getIntegerInstance(
     Locale.Builder().setLanguage("en").setRegion("IN").build()
@@ -65,6 +84,127 @@ private val inrFormatter = NumberFormat.getIntegerInstance(
 
 /** Formats a numeric price in Indian Rupees matching the website's en-IN format. */
 fun formatInr(amount: Double): String = "₹${inrFormatter.format(amount.roundToLong())}"
+
+/** Returns an anticipation countdown label for a YYYY-MM-DD booking date. */
+fun formatTripCountdown(bookingDate: String): String {
+    return runCatching {
+        val target = LocalDate.parse(bookingDate)
+        val days = ChronoUnit.DAYS.between(LocalDate.now(), target)
+        when {
+            days < 0L -> "Past"
+            days == 0L -> "Today!"
+            days == 1L -> "Tomorrow!"
+            else -> "In $days days"
+        }
+    }.getOrDefault(bookingDate)
+}
+
+/** High-energy gradient CTA button with spring bounce animation and SFX on tap. */
+@Composable
+fun GradientActionButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    brush: Brush = SunsetGradient,
+    leadingContent: (@Composable () -> Unit)? = null
+) {
+    val feedback = LocalUiFeedback.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed && enabled) 0.96f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+        label = "ctaBounce"
+    )
+
+    Box(
+        modifier = modifier
+            .scale(scale)
+            .height(50.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(
+                if (enabled) brush else Brush.linearGradient(
+                    listOf(Color.Gray.copy(alpha = 0.35f), Color.Gray.copy(alpha = 0.25f))
+                )
+            )
+            .clickable(
+                enabled = enabled,
+                interactionSource = interactionSource,
+                indication = null
+            ) {
+                feedback?.click()
+                onClick()
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+            modifier = Modifier.padding(horizontal = 16.dp)
+        ) {
+            if (leadingContent != null) {
+                leadingContent()
+                Spacer(Modifier.width(8.dp))
+            }
+            Text(
+                text = text,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = Color.White
+            )
+        }
+    }
+}
+
+private data class ConfettiParticle(
+    val angleRad: Float,
+    val speed: Float,
+    val radius: Float,
+    val color: Color
+)
+
+/** Celebratory particle burst overlay for booking confirmations and QR check-ins. */
+@Composable
+fun ConfettiBurstOverlay(
+    visible: Boolean,
+    modifier: Modifier = Modifier
+) {
+    if (!visible) return
+    val progress = remember { Animatable(0f) }
+    val particles = remember {
+        val palette = listOf(SunriseCoral, WarmAmber, ElectricEmerald, Color.White)
+        List(36) { idx ->
+            ConfettiParticle(
+                angleRad = (idx * 10f + Random.nextFloat() * 14f) * (Math.PI.toFloat() / 180f),
+                speed = 240f + Random.nextFloat() * 380f,
+                radius = 6f + Random.nextFloat() * 7f,
+                color = palette[idx % palette.size]
+            )
+        }
+    }
+
+    LaunchedEffect(visible) {
+        progress.snapTo(0f)
+        progress.animateTo(1f, animationSpec = tween(durationMillis = 1200))
+    }
+
+    Canvas(modifier = modifier.fillMaxSize()) {
+        val p = progress.value
+        val origin = Offset(size.width / 2f, size.height * 0.38f)
+        val alpha = (1f - p).coerceIn(0f, 1f)
+        particles.forEach { pt ->
+            val dist = pt.speed * p
+            val x = origin.x + cos(pt.angleRad) * dist
+            val y = origin.y + sin(pt.angleRad) * dist + (p * p * 220f)
+            drawCircle(
+                color = pt.color.copy(alpha = alpha),
+                radius = pt.radius,
+                center = Offset(x, y)
+            )
+        }
+    }
+}
 
 /** Maps experience categories to custom Lucide-matched SVG Vector Drawables. */
 @DrawableRes
@@ -460,8 +600,13 @@ fun FeedPostCard(
     modifier: Modifier = Modifier
 ) {
     val feedback = LocalUiFeedback.current
-    val ringBrush = Brush.linearGradient(
-        colors = listOf(Color(0xFF34D399), Color(0xFF234C36), Color(0xFFF59E0B))
+    val ringBrush = SunsetGradient
+    val followInteraction = remember { MutableInteractionSource() }
+    val followPressed by followInteraction.collectIsPressedAsState()
+    val followScale by animateFloatAsState(
+        targetValue = if (followPressed) 0.92f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+        label = "followScale"
     )
 
     Column(modifier = modifier.fillMaxWidth()) {
@@ -517,16 +662,17 @@ fun FeedPostCard(
                     color = if (isFollowingHost) {
                         MaterialTheme.colorScheme.surfaceVariant
                     } else {
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                        SunriseCoral.copy(alpha = 0.14f)
                     },
                     modifier = Modifier
+                        .scale(followScale)
                         .clip(RoundedCornerShape(10.dp))
                         .border(
                             width = 1.dp,
-                            color = if (isFollowingHost) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
+                            color = if (isFollowingHost) MaterialTheme.colorScheme.outline else SunriseCoral.copy(alpha = 0.55f),
                             shape = RoundedCornerShape(10.dp)
                         )
-                        .clickable {
+                        .clickable(interactionSource = followInteraction, indication = null) {
                             feedback?.click()
                             onToggleFollow(experience.hostId)
                         }
@@ -534,7 +680,7 @@ fun FeedPostCard(
                     Text(
                         text = if (isFollowingHost) "Following" else "Follow",
                         style = MaterialTheme.typography.labelMedium,
-                        color = if (isFollowingHost) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary,
+                        color = if (isFollowingHost) MaterialTheme.colorScheme.onSurface else SunriseCoral,
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
                     )
                 }
@@ -598,24 +744,26 @@ fun FeedPostCard(
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(50))
+                        .background(SunsetGradient)
                         .clickable {
                             feedback?.click()
                             onOpenDetail()
                         }
-                        .padding(horizontal = 4.dp, vertical = 2.dp)
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_nav_ticket),
-                        contentDescription = "Book",
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(22.dp)
+                        contentDescription = "Claim spot",
+                        tint = Color.White,
+                        modifier = Modifier.size(16.dp)
                     )
                     Spacer(Modifier.width(5.dp))
                     Text(
-                        text = "Reserve",
+                        text = "Claim spot",
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurface
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
                     )
                 }
 
@@ -649,11 +797,17 @@ fun FeedPostCard(
                 }
             }
 
-            Text(
-                text = "Max ${experience.maxGuests} guests",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary
-            )
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = SunriseCoral.copy(alpha = 0.14f)
+            ) {
+                Text(
+                    text = if (experience.reviewsCount >= 50) "Hot · ${experience.reviewsCount} joined" else "Up to ${experience.maxGuests} spots",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = SunriseCoral,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                )
+            }
         }
 
         // Caption block

@@ -6,6 +6,7 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -19,37 +20,50 @@ enum class ThemeMode(val label: String) {
     DARK("Dark")
 }
 
-// Website Light Tokens (from community-app/app/globals.css)
-val LightCanvas = Color(0xFFFAF8F5)
-val LightCard = Color(0xFFFFFFFF)
-val LightCardSubtle = Color(0xFFF7F5EF)
-val LightBorder = Color(0xFFE8E4DA)
-val LightTextPrimary = Color(0xFF191816)
-val LightTextMuted = Color(0xFF615E56)
-val LightTextDim = Color(0xFF8C8980)
-val LightPrimary = Color(0xFF234C36)
-val LightBadgeBg = Color(0xFFEEF3F0)
-val LightBadgeText = Color(0xFF1B3A29)
+// Golden-Hour Trail Brand Accents
+val SunriseCoral = Color(0xFFFF6B35)
+val WarmAmber = Color(0xFFF59E0B)
+val ElectricEmerald = Color(0xFF10B981)
 
-// Website Dark Tokens (from community-app/app/globals.css)
-val DarkCanvas = Color(0xFF0E120F)
-val DarkCard = Color(0xFF151B17)
-val DarkCardSubtle = Color(0xFF1A221D)
-val DarkBorder = Color(0xFF232C25)
-val DarkTextPrimary = Color(0xFFF1F3F1)
-val DarkTextMuted = Color(0xFF9EA39F)
-val DarkTextDim = Color(0xFF737A75)
-val DarkPrimary = Color(0xFF34D399)
-val DarkPrimaryText = Color(0xFF0A130E)
-val DarkBadgeBg = Color(0xFF151F18)
+val SunsetGradient = Brush.linearGradient(
+    colors = listOf(SunriseCoral, WarmAmber)
+)
+
+val EmeraldGradient = Brush.linearGradient(
+    colors = listOf(ElectricEmerald, Color(0xFF059669))
+)
+
+// Light Tokens (Warm Ivory + Vibrant Pine + Sunrise Coral)
+val LightCanvas = Color(0xFFFCFBF8)
+val LightCard = Color(0xFFFFFFFF)
+val LightCardSubtle = Color(0xFFF5F2EA)
+val LightBorder = Color(0xFFE7E2D8)
+val LightTextPrimary = Color(0xFF151716)
+val LightTextMuted = Color(0xFF5D605B)
+val LightPrimary = Color(0xFF15803D)
+val LightBadgeBg = Color(0xFFEBF7F0)
+val LightBadgeText = Color(0xFF14532D)
+
+// Dark Tokens (Obsidian + Electric Emerald + Sunrise Coral)
+val DarkCanvas = Color(0xFF0B0D0C)
+val DarkCard = Color(0xFF141816)
+val DarkCardSubtle = Color(0xFF1B211E)
+val DarkBorder = Color(0xFF252E29)
+val DarkTextPrimary = Color(0xFFF4F6F4)
+val DarkTextMuted = Color(0xFFA2AAA4)
+val DarkPrimary = ElectricEmerald
+val DarkPrimaryText = Color(0xFF06130D)
+val DarkBadgeBg = Color(0xFF13241B)
 
 private val LightColors = lightColorScheme(
     primary = LightPrimary,
     onPrimary = Color.White,
     primaryContainer = LightBadgeBg,
     onPrimaryContainer = LightBadgeText,
-    secondary = Color(0xFF183726),
+    secondary = SunriseCoral,
     onSecondary = Color.White,
+    tertiary = WarmAmber,
+    onTertiary = Color(0xFF1F1300),
     background = LightCanvas,
     onBackground = LightTextPrimary,
     surface = LightCard,
@@ -66,8 +80,10 @@ private val DarkColors = darkColorScheme(
     onPrimary = DarkPrimaryText,
     primaryContainer = DarkBadgeBg,
     onPrimaryContainer = DarkPrimary,
-    secondary = Color(0xFF10B981),
-    onSecondary = DarkPrimaryText,
+    secondary = SunriseCoral,
+    onSecondary = Color.White,
+    tertiary = WarmAmber,
+    onTertiary = Color(0xFF1F1300),
     background = DarkCanvas,
     onBackground = DarkTextPrimary,
     surface = DarkCard,

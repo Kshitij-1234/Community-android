@@ -74,16 +74,21 @@ import com.community.android.data.Experience
 import com.community.android.data.FollowedHostSummary
 import com.community.android.data.local.CommunityDatabase
 import com.community.android.ui.components.CategoryBadge
+import com.community.android.ui.components.ConfettiBurstOverlay
 import com.community.android.ui.components.ErrorBanner
 import com.community.android.ui.components.ExperienceCard
 import com.community.android.ui.components.GlassSurface
+import com.community.android.ui.components.GradientActionButton
 import com.community.android.ui.components.LocalUiFeedback
 import com.community.android.ui.components.UserInitialAvatar
 import com.community.android.ui.components.buildTicketQrPayload
 import com.community.android.ui.components.formatInr
+import com.community.android.ui.components.formatTripCountdown
 import com.community.android.ui.components.generateQrBitmap
 import com.community.android.ui.components.parseTicketQrPayload
 import com.community.android.ui.components.toReadableMessage
+import com.community.android.ui.theme.SunriseCoral
+import com.community.android.ui.theme.SunsetGradient
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
@@ -523,12 +528,14 @@ private fun BookingCard(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Date: ${booking.bookingDate}",
+                    text = "${booking.bookingDate} (${formatTripCountdown(booking.bookingDate)})",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = SunriseCoral,
+                    fontWeight = FontWeight.SemiBold
                 )
                 Text(
                     text = "${booking.guestCount} ${if (booking.guestCount == 1) "guest" else "guests"}",
@@ -550,17 +557,13 @@ private fun BookingCard(
                 )
 
                 if (canShowTicket && booking.checkinCode.isNotBlank()) {
-                    Button(
-                        onClick = {
-                            feedback?.click()
-                            onOpenTicketPass()
-                        },
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Icon(Icons.Default.QrCode2, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Ticket pass")
-                    }
+                    GradientActionButton(
+                        text = "Ticket pass",
+                        onClick = onOpenTicketPass,
+                        leadingContent = {
+                            Icon(Icons.Default.QrCode2, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                        }
+                    )
                 }
             }
 
@@ -601,23 +604,33 @@ private fun TicketPassDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Offline ticket pass") },
+        title = { Text("VIP entry pass") },
         text = {
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text(
-                    text = booking.experience?.title ?: "Experience",
-                    style = MaterialTheme.typography.titleMedium,
-                    textAlign = TextAlign.Center
-                )
-                Text(
-                    text = "${booking.bookingDate} for ${booking.guestCount} ${if (booking.guestCount == 1) "guest" else "guests"}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(SunsetGradient)
+                        .padding(horizontal = 14.dp, vertical = 10.dp)
+                ) {
+                    Column {
+                        Text(
+                            text = booking.experience?.title ?: "Experience",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = Color.White
+                        )
+                        Text(
+                            text = "${booking.bookingDate} · ${formatTripCountdown(booking.bookingDate)} · ${booking.guestCount} ${if (booking.guestCount == 1) "guest" else "guests"}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = Color.White.copy(alpha = 0.92f)
+                        )
+                    }
+                }
 
                 Box(
                     modifier = Modifier
@@ -725,97 +738,99 @@ private fun HostCheckInDialog(
         }
     }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Host Check-In") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    text = experience.title,
-                    style = MaterialTheme.typography.titleMedium
-                )
+    Box(modifier = Modifier.fillMaxSize()) {
+        ConfettiBurstOverlay(visible = checkedInBooking != null)
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text("Host Check-In") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        text = experience.title,
+                        style = MaterialTheme.typography.titleMedium
+                    )
 
-                Button(
-                    onClick = {
-                        errorMessage = null
-                        val options = GmsBarcodeScannerOptions.Builder()
-                            .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
-                            .enableAutoZoom()
-                            .build()
-                        GmsBarcodeScanning.getClient(context, options)
-                            .startScan()
-                            .addOnSuccessListener { barcode ->
-                                val raw = barcode.rawValue.orEmpty()
-                                val parsed = parseTicketQrPayload(raw)
-                                if (parsed == null) {
-                                    errorMessage = "Unrecognized QR ticket."
-                                } else {
-                                    verifyTicket(parsed.checkinCode, parsed.bookingId)
-                                }
-                            }
-                            .addOnFailureListener { e ->
-                                errorMessage = e.message ?: "Camera scan failed. Enter the 6-digit code below."
-                            }
-                    },
-                    enabled = !isVerifying,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Icon(Icons.Default.QrCodeScanner, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Scan Guest QR Code")
-                }
-
-                OutlinedTextField(
-                    value = manualCode,
-                    onValueChange = { input ->
-                        manualCode = input.filter { it.isDigit() }.take(6)
-                    },
-                    label = { Text("Or enter 6-digit check-in code") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                OutlinedButton(
-                    onClick = { verifyTicket(manualCode) },
-                    enabled = !isVerifying && manualCode.length == 6,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    if (isVerifying) {
-                        CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
-                    } else {
-                        Text("Verify 6-Digit Code")
-                    }
-                }
-
-                errorMessage?.let { ErrorBanner(it) }
-
-                checkedInBooking?.let { booking ->
-                    Surface(
+                    GradientActionButton(
+                        text = "Scan guest QR",
+                        enabled = !isVerifying,
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer
+                        leadingContent = {
+                            Icon(Icons.Default.QrCodeScanner, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                        },
+                        onClick = {
+                            errorMessage = null
+                            val options = GmsBarcodeScannerOptions.Builder()
+                                .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
+                                .enableAutoZoom()
+                                .build()
+                            GmsBarcodeScanning.getClient(context, options)
+                                .startScan()
+                                .addOnSuccessListener { barcode ->
+                                    val raw = barcode.rawValue.orEmpty()
+                                    val parsed = parseTicketQrPayload(raw)
+                                    if (parsed == null) {
+                                        errorMessage = "Unrecognized QR ticket."
+                                    } else {
+                                        verifyTicket(parsed.checkinCode, parsed.bookingId)
+                                    }
+                                }
+                                .addOnFailureListener { e ->
+                                    errorMessage = e.message ?: "Camera scan failed. Enter the 6-digit code below."
+                                }
+                        }
+                    )
+
+                    OutlinedTextField(
+                        value = manualCode,
+                        onValueChange = { input ->
+                            manualCode = input.filter { it.isDigit() }.take(6)
+                        },
+                        label = { Text("Or enter 6-digit check-in code") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    OutlinedButton(
+                        onClick = { verifyTicket(manualCode) },
+                        enabled = !isVerifying && manualCode.length == 6,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp)
                     ) {
-                        Column(modifier = Modifier.padding(12.dp)) {
-                            Text(
-                                text = "Checked In ✓",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
-                            Text(
-                                text = "${booking.guestCount} guest(s) • ${booking.bookingDate} • Code ${booking.checkinCode}",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
+                        if (isVerifying) {
+                            CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+                        } else {
+                            Text("Verify 6-digit code")
+                        }
+                    }
+
+                    errorMessage?.let { ErrorBanner(it) }
+
+                    checkedInBooking?.let { booking ->
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                Text(
+                                    text = "Checked in!",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                                Text(
+                                    text = "${booking.guestCount} ${if (booking.guestCount == 1) "guest" else "guests"} on ${booking.bookingDate} (Code ${booking.checkinCode})",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                            }
                         }
                     }
                 }
+            },
+            confirmButton = {
+                TextButton(onClick = onDismiss) { Text("Close") }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Close") }
-        }
-    )
+        )
+    }
 }
