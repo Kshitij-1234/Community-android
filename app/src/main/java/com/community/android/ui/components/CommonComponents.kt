@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -173,7 +175,10 @@ fun ShimmerBox(
 @Composable
 fun ExperienceShimmerCard(modifier: Modifier = Modifier) {
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        ShimmerBox(modifier = Modifier.fillMaxWidth().height(200.dp), shape = RoundedCornerShape(20.dp))
+        ShimmerBox(
+            modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
+            shape = RoundedCornerShape(20.dp)
+        )
         ShimmerBox(modifier = Modifier.fillMaxWidth(0.50f).height(14.dp))
         ShimmerBox(modifier = Modifier.fillMaxWidth(0.85f).height(22.dp))
         ShimmerBox(modifier = Modifier.fillMaxWidth(0.35f).height(14.dp))
@@ -279,29 +284,29 @@ fun ExperienceCard(
     modifier: Modifier = Modifier
 ) {
     val feedback = LocalUiFeedback.current
-    val imageHeight = if (featured) 248.dp else 188.dp
+    val photoRatio = if (featured) 16f / 10f else 16f / 9f
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
+            .clip(RoundedCornerShape(20.dp))
             .clickable {
                 feedback?.click()
                 onClick()
             }
-            .padding(bottom = 6.dp)
+            .padding(bottom = 4.dp)
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(imageHeight)
-                .clip(RoundedCornerShape(22.dp))
+                .aspectRatio(photoRatio)
+                .clip(RoundedCornerShape(20.dp))
         ) {
             AsyncImage(
                 model = experience.imageUrl,
                 contentDescription = experience.title,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxWidth().height(imageHeight)
+                modifier = Modifier.fillMaxSize()
             )
             Box(
                 modifier = Modifier
@@ -389,13 +394,17 @@ fun ExperienceCard(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
+                Spacer(Modifier.width(8.dp))
             } else {
                 Text(
                     text = "Hosted by ${experience.hostName}",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
+                Spacer(Modifier.width(8.dp))
             }
 
             Row(verticalAlignment = Alignment.CenterVertically) {

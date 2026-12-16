@@ -85,6 +85,7 @@ This repo **reuses the Supabase PostgreSQL + Auth backend** from `../community-a
 
 ## 4. Progress Log
 
+- **2026-12-16 (14):** Tuned entire UI for `360x800` (`9:20`) mobile portrait ratio: `16:10` / `16:9` `aspectRatio` photo cards, equal-width 4-tab pill switcher in Bookings, above-the-fold Explore header, readable `15sp` body scale, and scrollable Profile settings.
 - **2026-12-16 (13):** Applied `frontend-design` pass (editorial hierarchy on Explore with featured lead card, open hairline sections on Detail & Profile, reserved glassmorphism for photo overlays & booking passbook, removed generic `•` chains & all-caps labels).
 - **2026-12-16 (12):** Upgraded UI with Lucide-matched SVG Vector Drawables (`res/drawable/ic_*.xml`), `GlassSurface`/`GlassPhotoPill` glassmorphism, animated shimmer skeletons, full-bleed detail hero, booking card thumbnails, and synthesized `AudioTrack` click/chime SFX + haptics (`UiFeedbackController`).
 - **2026-12-16 (11):** Executed `20261216_capacity_locking.sql` and `20261216_realtime_chat.sql` in Supabase Dashboard; all 3 Milestone 3 systems (Offline Room QR + Scanner, `FOR UPDATE` Capacity Locking, Realtime Chat) live.

@@ -99,8 +99,8 @@ fun ExploreScreen(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
             Row(
@@ -110,19 +110,19 @@ fun ExploreScreen(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                     GlassSurface(
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.size(40.dp)
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.size(36.dp)
                     ) {
                         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             Icon(
                                 painter = painterResource(R.drawable.ic_compass),
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(21.dp)
+                                modifier = Modifier.size(19.dp)
                             )
                         }
                     }
-                    Spacer(Modifier.width(12.dp))
+                    Spacer(Modifier.width(10.dp))
                     Column {
                         Text(
                             text = "Local experiences",
@@ -130,10 +130,19 @@ fun ExploreScreen(
                             color = MaterialTheme.colorScheme.onBackground
                         )
                         Text(
-                            text = "Hosted by neighborhood guides",
+                            text = "${filtered.size} ${if (filtered.size == 1) "experience" else "experiences"} near you",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                    }
+                }
+                if (!isDefaultFeed) {
+                    TextButton(onClick = {
+                        feedback?.click()
+                        searchQuery = ""
+                        selectedCategory = "All"
+                    }) {
+                        Text("Reset")
                     }
                 }
                 IconButton(onClick = {
@@ -172,29 +181,6 @@ fun ExploreScreen(
                 selectedCategory = selectedCategory,
                 onSelectCategory = { selectedCategory = it }
             )
-        }
-
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "${filtered.size} ${if (filtered.size == 1) "experience" else "experiences"} available",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                if (!isDefaultFeed) {
-                    TextButton(onClick = {
-                        feedback?.click()
-                        searchQuery = ""
-                        selectedCategory = "All"
-                    }) {
-                        Text("Reset filters")
-                    }
-                }
-            }
         }
 
         if (errorMessage != null) {
