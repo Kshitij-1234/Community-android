@@ -82,6 +82,7 @@ fun CreateExperienceScreen(
     var location by remember { mutableStateOf("") }
     var hostName by remember { mutableStateOf(repository.currentUserDisplayName()) }
     var priceText by remember { mutableStateOf("") }
+    var maxGuestsText by remember { mutableStateOf("10") }
     var imageUrl by remember { mutableStateOf(PRESET_HOST_IMAGES.first().second) }
     var description by remember { mutableStateOf("") }
     var isSubmitting by remember { mutableStateOf(false) }
@@ -168,6 +169,15 @@ fun CreateExperienceScreen(
             modifier = Modifier.fillMaxWidth()
         )
 
+        OutlinedTextField(
+            value = maxGuestsText,
+            onValueChange = { input -> maxGuestsText = input.filter { it.isDigit() }.take(2) },
+            label = { Text("Max Spots Per Day (1–50)") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.fillMaxWidth()
+        )
+
         Text(
             text = "Quick Cover Image Presets",
             style = MaterialTheme.typography.labelMedium,
@@ -205,12 +215,17 @@ fun CreateExperienceScreen(
             onClick = {
                 errorMessage = null
                 val price = priceText.toDoubleOrNull()
+                val maxGuests = maxGuestsText.toIntOrNull()
                 if (title.isBlank() || location.isBlank() || hostName.isBlank() || imageUrl.isBlank()) {
                     errorMessage = "Fill in title, location, host name, and image URL."
                     return@Button
                 }
                 if (price == null || price <= 0.0) {
                     errorMessage = "Enter a valid positive price per person."
+                    return@Button
+                }
+                if (maxGuests == null || maxGuests < 1 || maxGuests > 50) {
+                    errorMessage = "Max spots per day must be between 1 and 50."
                     return@Button
                 }
                 isSubmitting = true
@@ -223,7 +238,8 @@ fun CreateExperienceScreen(
                             hostName = hostName,
                             pricePerPerson = price,
                             imageUrl = imageUrl,
-                            description = description
+                            description = description,
+                            maxGuests = maxGuests
                         )
                         onCreated(created.id)
                     } catch (e: Exception) {

@@ -41,6 +41,9 @@ This repo **reuses the Supabase PostgreSQL + Auth backend** from `../community-a
   - Room SQLite local cache (`CommunityDatabase`, `OfflineTicketEntity`, `OfflineTicketDao`) with automatic offline fallback banner in `BookingsDashboardScreen`.
   - On-device ZXing QR Ticket Pass (`community-checkin:<bookingId>:<6-digit-code>`) + 6-digit backup code.
   - Host Check-In dialog (`HostCheckInDialog`) with Google Play Services Code Scanner (`GmsBarcodeScanning`) and manual 6-digit verification calling `check_in_booking_atomic` (`20261216_qr_checkin.sql`).
+- [x] **Milestone 3D — Concurrency-Safe Capacity Locking:**
+  - Per-date `max_guests` limit on `experiences` + `SELECT ... FOR UPDATE` row-level locking inside `create_booking_atomic` (`20261216_capacity_locking.sql`).
+  - Live `get_remaining_spots` badge + guest stepper clamping + sold-out guard in `ExperienceDetailScreen` and `Max Spots Per Day` input in `CreateExperienceScreen`.
 
 ---
 
@@ -62,7 +65,7 @@ This repo **reuses the Supabase PostgreSQL + Auth backend** from `../community-a
 - [x] **Option A — Offline-First QR Ticket Wallet + Host Check-In:** Room DB local cache + ZXing QR pass + 6-digit code + Google Code Scanner + `check_in_booking_atomic` RPC (live in Supabase).
 - [ ] **Option B — PostGIS Nearby Map + GPS/QR Host Check-In:** Geospatial `"within X km"` discovery, map pins, and host-side QR + geofence attendance verification.
 - [ ] **Option C — Real-Time Chat + Push Alerts:** Traveler↔Host messaging via Supabase Realtime WebSockets + FCM notifications for bookings and followed hosts.
-- [ ] **Option D — Concurrency-Safe Capacity Locking:** Per-date slot limits with `SELECT ... FOR UPDATE` inside Postgres RPC to prevent double-booking races.
+- [x] **Option D — Concurrency-Safe Capacity Locking:** Per-date slot limits (`max_guests`) with `SELECT ... FOR UPDATE` inside `create_booking_atomic` + live `get_remaining_spots` UI (`20261216_capacity_locking.sql`).
 - [ ] **Option E — Smart Discovery / Ranking:** `pgvector` semantic search or multi-factor ranking (distance + rating + user history).
 
 ---
@@ -75,6 +78,7 @@ This repo **reuses the Supabase PostgreSQL + Auth backend** from `../community-a
 
 ## 4. Progress Log
 
+- **2026-12-16 (9):** Implemented Milestone 3D (Concurrency-Safe Capacity Locking: `max_guests`, `FOR UPDATE` in `create_booking_atomic`, `get_remaining_spots`, live spots badge + sold-out guard in UI; `20261216_capacity_locking.sql`).
 - **2026-12-16 (8):** Verified `20261216_qr_checkin.sql` executed in Supabase Dashboard; Milestone 3A live end-to-end.
 - **2026-12-16 (7):** Implemented Milestone 3A (Offline QR Ticket Wallet + 6-Digit Check-In Code + Host QR Scanner + Room SQLite cache + `20261216_qr_checkin.sql`), compiled (`BUILD SUCCESSFUL in 8m 58s`), and installed on `KRMZPJ6X65VG8PTW`.
 - **2026-12-12 (6):** Removed Google OAuth button per user choice (Option B: instant Email/Password auth), keeping `community://auth-callback` deep-link auto-login and calm duplicate-account switching.

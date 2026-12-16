@@ -312,10 +312,35 @@ private fun BookingSection(
     var selectedDate by remember { mutableStateOf(tomorrow) }
     var showDatePicker by remember { mutableStateOf(false) }
     var guestCount by remember { mutableIntStateOf(2) }
+    var remainingSpots by remember { mutableStateOf<Int?>(null) }
+    var isCheckingSpots by remember { mutableStateOf(false) }
     var isBooking by remember { mutableStateOf(false) }
     var bookingError by remember { mutableStateOf<String?>(null) }
     var confirmedBooking by remember { mutableStateOf<Booking?>(null) }
     val scope = rememberCoroutineScope()
+
+    suspend fun refreshSpots() {
+        isCheckingSpots = true
+        try {
+            val spots = repository.fetchRemainingSpots(experience.id, selectedDate.toString())
+            remainingSpots = spots
+            if (spots in 1 until guestCount) {
+                guestCount = spots
+            }
+        } catch (_: Exception) {
+            // Keep UI usable if capacity RPC migration hasn't been executed yet
+            remainingSpots = null
+        } finally {
+            isCheckingSpots = false
+        }
+    }
+
+    LaunchedEffect(experience.id, selectedDate) {
+        refreshSpots()
+    }
+
+    val maxAllowedGuests = minOf(20, remainingSpots ?: experience.maxGuests)
+    val isSoldOut = remainingSpots != null && remainingSpots == 0
 
     val basePrice = experience.pricePerPerson * guestCount
     val platformFee = (basePrice * 0.10).roundToInt().toDouble()
@@ -368,12 +393,35 @@ private fun BookingSection(
                     Text("Date: $selectedDate")
                 }
 
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (isSoldOut) {
+                        MaterialTheme.colorScheme.error.copy(alpha = 0.12f)
+                    } else {
+                        MaterialTheme.colorScheme.primaryContainer
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    val statusText = when {
+                        isCheckingSpots -> "Checking available spots for $selectedDate..."
+                        remainingSpots == null -> "Capacity: up to ${experience.maxGuests} guests/day"
+                        remainingSpots == 0 -> "Sold out for $selectedDate (0 of ${experience.maxGuests} spots left)"
+                        else -> "$remainingSpots of ${experience.maxGuests} spots left for $selectedDate"
+                    }
+                    Text(
+                        text = statusText,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (isSoldOut) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                    )
+                }
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Guests (1–20)", style = MaterialTheme.typography.titleMedium)
+                    Text("Guests (1–${maxOf(1, maxAllowedGuests)})", style = MaterialTheme.typography.titleMedium)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = { if (guestCount > 1) guestCount-- }) {
                             Icon(Icons.Default.Remove, contentDescription = "Decrease guests")
@@ -383,7 +431,7 @@ private fun BookingSection(
                             style = MaterialTheme.typography.titleMedium,
                             modifier = Modifier.padding(horizontal = 8.dp)
                         )
-                        IconButton(onClick = { if (guestCount < 20) guestCount++ }) {
+                        IconButton(onClick = { if (guestCount < maxAllowedGuests) guestCount++ }) {
                             Icon(Icons.Default.Add, contentDescription = "Increase guests")
                         }
                     }
@@ -412,21 +460,29 @@ private fun BookingSection(
                                     bookingDate = selectedDate.toString(),
                                     guestCount = guestCount
                                 )
+                                refreshSpots()
                             } catch (e: Exception) {
                                 bookingError = e.toReadableMessage("Booking failed.")
+                                refreshSpots()
                             } finally {
                                 isBooking = false
                             }
                         }
                     },
-                    enabled = !isBooking,
+                    enabled = !isBooking && !isSoldOut,
                     modifier = Modifier.fillMaxWidth().height(48.dp),
                     shape = RoundedCornerShape(14.dp)
                 ) {
                     if (isBooking) {
                         CircularProgressIndicator(color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 2.dp)
                     } else {
-                        Text(if (isAuthenticated) "Reserve Spot" else "Sign In to Book")
+                        Text(
+                            when {
+                                !isAuthenticated -> "Sign In to Book"
+                                isSoldOut -> "Sold Out for Selected Date"
+                                else -> "Reserve Spot"
+                            }
+                        )
                     }
                 }
             }

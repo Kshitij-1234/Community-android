@@ -111,7 +111,8 @@ class CommunityRepository(
         hostName: String,
         pricePerPerson: Double,
         imageUrl: String,
-        description: String
+        description: String,
+        maxGuests: Int = 10
     ): Experience {
         val user = currentUser() ?: error("You must be signed in to host an experience.")
         val insert = NewExperienceInsert(
@@ -122,6 +123,7 @@ class CommunityRepository(
             pricePerPerson = pricePerPerson,
             imageUrl = imageUrl.trim(),
             description = description.trim(),
+            maxGuests = maxGuests,
             hostId = user.id
         )
         return supabase.postgrest
@@ -151,6 +153,16 @@ class CommunityRepository(
                 put("p_user_name", userName)
             }
         )
+    }
+
+    suspend fun fetchRemainingSpots(experienceId: String, bookingDate: String): Int {
+        return supabase.postgrest.rpc(
+            function = "get_remaining_spots",
+            parameters = buildJsonObject {
+                put("p_experience_id", experienceId)
+                put("p_booking_date", bookingDate)
+            }
+        ).decodeAs()
     }
 
     suspend fun createBooking(

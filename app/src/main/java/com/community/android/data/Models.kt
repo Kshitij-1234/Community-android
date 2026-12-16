@@ -15,6 +15,7 @@ data class Experience(
     @SerialName("price_per_person") val pricePerPerson: Double,
     val category: String,
     @SerialName("image_url") val imageUrl: String,
+    @SerialName("max_guests") val maxGuests: Int = 10,
     @SerialName("created_at") val createdAt: String? = null,
     @SerialName("host_id") val hostId: String? = null
 )
@@ -28,6 +29,7 @@ data class NewExperienceInsert(
     @SerialName("price_per_person") val pricePerPerson: Double,
     @SerialName("image_url") val imageUrl: String,
     val description: String,
+    @SerialName("max_guests") val maxGuests: Int = 10,
     val rating: Double = 5.0,
     @SerialName("reviews_count") val reviewsCount: Int = 0,
     @SerialName("host_id") val hostId: String
