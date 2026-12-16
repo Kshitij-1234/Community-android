@@ -35,9 +35,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.community.android.data.Booking
 import com.community.android.data.BookingWithExperience
+import com.community.android.data.ChatThreadSummary
 import com.community.android.data.CommunityRepository
 import com.community.android.data.Experience
 import com.community.android.data.FollowedHostSummary
@@ -89,6 +90,7 @@ fun BookingsDashboardScreen(
     onRequireAuth: () -> Unit,
     onOpenExperience: (String) -> Unit,
     onOpenHost: (String) -> Unit,
+    onOpenChat: (experienceId: String, peerId: String, peerName: String, experienceTitle: String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     if (!isAuthenticated) {
@@ -122,6 +124,7 @@ fun BookingsDashboardScreen(
     var bookings by remember { mutableStateOf<List<BookingWithExperience>>(emptyList()) }
     var myExperiences by remember { mutableStateOf<List<Experience>>(emptyList()) }
     var followedHosts by remember { mutableStateOf<List<FollowedHostSummary>>(emptyList()) }
+    var chatThreads by remember { mutableStateOf<List<ChatThreadSummary>>(emptyList()) }
     var isOfflineMode by remember { mutableStateOf(false) }
     var confirmingCancelId by remember { mutableStateOf<String?>(null) }
     var activeTicketPass by remember { mutableStateOf<BookingWithExperience?>(null) }
@@ -144,8 +147,10 @@ fun BookingsDashboardScreen(
                     coroutineScope {
                         val e = async { repository.fetchExperiencesByHost(uid) }
                         val f = async { repository.fetchFollowedHosts() }
+                        val c = async { runCatching { repository.fetchChatThreads() }.getOrDefault(emptyList()) }
                         myExperiences = e.await()
                         followedHosts = f.await()
+                        chatThreads = c.await()
                     }
                 }
             } catch (ex: Exception) {
@@ -159,7 +164,7 @@ fun BookingsDashboardScreen(
     LaunchedEffect(isAuthenticated) { refreshDashboard() }
 
     Column(modifier = modifier.fillMaxSize()) {
-        TabRow(selectedTabIndex = selectedTab) {
+        ScrollableTabRow(selectedTabIndex = selectedTab, edgePadding = 8.dp) {
             Tab(
                 selected = selectedTab == 0,
                 onClick = { selectedTab = 0 },
@@ -174,6 +179,11 @@ fun BookingsDashboardScreen(
                 selected = selectedTab == 2,
                 onClick = { selectedTab = 2 },
                 text = { Text("Following (${followedHosts.size})") }
+            )
+            Tab(
+                selected = selectedTab == 3,
+                onClick = { selectedTab = 3 },
+                text = { Text("Inbox (${chatThreads.size})") }
             )
         }
 
@@ -280,7 +290,7 @@ fun BookingsDashboardScreen(
                         }
                     }
 
-                    else -> {
+                    2 -> {
                         if (followedHosts.isEmpty()) {
                             item {
                                 Text(
@@ -310,6 +320,57 @@ fun BookingsDashboardScreen(
                                                 text = "${host.experienceCount} experiences • ${host.category}",
                                                 style = MaterialTheme.typography.bodyMedium,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    else -> {
+                        if (chatThreads.isEmpty()) {
+                            item {
+                                Text(
+                                    text = "No messages yet. Open any experience and tap Message Host to start chatting.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        } else {
+                            items(chatThreads, key = { "${it.experienceId}:${it.peerId}" }) { thread ->
+                                Card(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(16.dp))
+                                        .clickable {
+                                            onOpenChat(
+                                                thread.experienceId,
+                                                thread.peerId,
+                                                thread.peerName,
+                                                thread.experienceTitle
+                                            )
+                                        },
+                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(14.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        UserInitialAvatar(name = thread.peerName)
+                                        Spacer(Modifier.width(12.dp))
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(thread.peerName, style = MaterialTheme.typography.titleMedium)
+                                            Text(
+                                                text = thread.experienceTitle,
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                            Text(
+                                                text = thread.lastMessage,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1
                                             )
                                         }
                                     }

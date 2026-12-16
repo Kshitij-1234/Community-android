@@ -12,7 +12,15 @@ import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Count
 import io.github.jan.supabase.postgrest.query.Order
+import io.github.jan.supabase.realtime.PostgresAction
+import io.github.jan.supabase.realtime.RealtimeChannel
+import io.github.jan.supabase.realtime.channel
+import io.github.jan.supabase.realtime.decodeRecord
+import io.github.jan.supabase.realtime.postgresChangeFlow
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
@@ -302,5 +310,118 @@ class CommunityRepository(
                 category = list.firstOrNull()?.category ?: "Local Guides"
             )
         }
+    }
+
+    suspend fun fetchChatMessages(experienceId: String, peerId: String): List<ChatMessage> {
+        val uid = currentUser()?.id ?: return emptyList()
+        val all = supabase.postgrest
+            .from("messages")
+            .select {
+                filter { eq("experience_id", experienceId) }
+                order("created_at", Order.ASCENDING)
+            }
+            .decodeList<ChatMessage>()
+        return all.filter {
+            (it.senderId == uid && it.receiverId == peerId) ||
+                (it.senderId == peerId && it.receiverId == uid)
+        }
+    }
+
+    suspend fun sendChatMessage(experienceId: String, receiverId: String, content: String): ChatMessage {
+        val user = currentUser() ?: error("You must be signed in to send messages.")
+        val trimmed = content.trim()
+        require(trimmed.isNotEmpty()) { "Message cannot be empty." }
+        return supabase.postgrest
+            .from("messages")
+            .insert(
+                NewMessageInsert(
+                    experienceId = experienceId,
+                    senderId = user.id,
+                    receiverId = receiverId,
+                    senderName = currentUserDisplayName(user),
+                    content = trimmed
+                )
+            ) { select() }
+            .decodeSingle()
+    }
+
+    /** Subscribes to live WebSocket INSERT events for a specific conversation thread. */
+    suspend fun subscribeToChatThread(
+        experienceId: String,
+        peerId: String,
+        scope: CoroutineScope,
+        onNewMessage: (ChatMessage) -> Unit
+    ): RealtimeChannel {
+        val uid = currentUser()?.id.orEmpty()
+        val channel = supabase.channel("chat-${experienceId.take(8)}-${peerId.take(8)}-${System.currentTimeMillis()}")
+        channel.postgresChangeFlow<PostgresAction.Insert>(schema = "public") {
+            table = "messages"
+        }.onEach { action ->
+            val msg = action.decodeRecord<ChatMessage>()
+            val belongsToThread = msg.experienceId == experienceId &&
+                ((msg.senderId == uid && msg.receiverId == peerId) ||
+                    (msg.senderId == peerId && msg.receiverId == uid))
+            if (belongsToThread) {
+                onNewMessage(msg)
+            }
+        }.launchIn(scope)
+        channel.subscribe()
+        return channel
+    }
+
+    suspend fun unsubscribeChatChannel(channel: RealtimeChannel?) {
+        channel?.unsubscribe()
+    }
+
+    suspend fun fetchChatThreads(): List<ChatThreadSummary> {
+        val uid = currentUser()?.id ?: return emptyList()
+        val messages = supabase.postgrest
+            .from("messages")
+            .select {
+                order("created_at", Order.DESCENDING)
+            }
+            .decodeList<ChatMessage>()
+
+        if (messages.isEmpty()) return emptyList()
+
+        val expIds = messages.map { it.experienceId }.distinct()
+        val experiencesMap = supabase.postgrest
+            .from("experiences")
+            .select {
+                filter { isIn("id", expIds) }
+            }
+            .decodeList<Experience>()
+            .associateBy { it.id }
+
+        val seenKeys = mutableSetOf<Pair<String, String>>()
+        val threads = mutableListOf<ChatThreadSummary>()
+
+        for (msg in messages) {
+            val peerId = if (msg.senderId == uid) msg.receiverId else msg.senderId
+            val key = msg.experienceId to peerId
+            if (!seenKeys.add(key)) continue
+
+            val exp = experiencesMap[msg.experienceId]
+            val peerMsgName = messages.firstOrNull {
+                it.experienceId == msg.experienceId && it.senderId == peerId
+            }?.senderName
+            val peerName = when {
+                peerMsgName != null -> peerMsgName
+                exp?.hostId == peerId -> exp.hostName
+                else -> "Traveler"
+            }
+
+            threads.add(
+                ChatThreadSummary(
+                    experienceId = msg.experienceId,
+                    experienceTitle = exp?.title ?: "Experience",
+                    peerId = peerId,
+                    peerName = peerName,
+                    lastMessage = msg.content,
+                    lastCreatedAt = msg.createdAt
+                )
+            )
+        }
+        return threads
     }
 }

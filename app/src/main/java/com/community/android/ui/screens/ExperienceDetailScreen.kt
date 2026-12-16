@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.LocationOn
@@ -87,6 +88,7 @@ fun ExperienceDetailScreen(
     isAuthenticated: Boolean,
     onBack: () -> Unit,
     onOpenHost: (String) -> Unit,
+    onOpenChat: (experienceId: String, peerId: String, peerName: String, experienceTitle: String) -> Unit,
     onRequireAuth: () -> Unit,
     onOpenBookings: () -> Unit
 ) {
@@ -258,6 +260,24 @@ fun ExperienceDetailScreen(
                                 Text(if (isFollowing) "Following" else "Follow")
                             }
                         }
+                    }
+                }
+
+                if (!isOwnHost && exp.hostId != null) {
+                    OutlinedButton(
+                        onClick = {
+                            if (!isAuthenticated) {
+                                onRequireAuth()
+                            } else {
+                                onOpenChat(exp.id, exp.hostId, exp.hostName, exp.title)
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Icon(Icons.AutoMirrored.Filled.Chat, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Message Host (${exp.hostName})")
                     }
                 }
 

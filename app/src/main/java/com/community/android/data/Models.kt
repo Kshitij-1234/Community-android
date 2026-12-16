@@ -101,6 +101,35 @@ data class FollowedHostSummary(
     val category: String
 )
 
+@Serializable
+data class ChatMessage(
+    val id: String,
+    @SerialName("experience_id") val experienceId: String,
+    @SerialName("sender_id") val senderId: String,
+    @SerialName("receiver_id") val receiverId: String,
+    @SerialName("sender_name") val senderName: String,
+    val content: String,
+    @SerialName("created_at") val createdAt: String? = null
+)
+
+@Serializable
+data class NewMessageInsert(
+    @SerialName("experience_id") val experienceId: String,
+    @SerialName("sender_id") val senderId: String,
+    @SerialName("receiver_id") val receiverId: String,
+    @SerialName("sender_name") val senderName: String,
+    val content: String
+)
+
+data class ChatThreadSummary(
+    val experienceId: String,
+    val experienceTitle: String,
+    val peerId: String,
+    val peerName: String,
+    val lastMessage: String,
+    val lastCreatedAt: String?
+)
+
 /** Category filters matching website ExperiencesExplorer. */
 val EXPERIENCE_CATEGORIES = listOf(
     "All",

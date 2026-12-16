@@ -1,5 +1,6 @@
 package com.community.android.ui
 
+import android.net.Uri
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddCircleOutline
@@ -26,6 +27,7 @@ import androidx.navigation.navArgument
 import com.community.android.data.CommunityRepository
 import com.community.android.ui.screens.AuthScreen
 import com.community.android.ui.screens.BookingsDashboardScreen
+import com.community.android.ui.screens.ChatScreen
 import com.community.android.ui.screens.CreateExperienceScreen
 import com.community.android.ui.screens.ExperienceDetailScreen
 import com.community.android.ui.screens.ExploreScreen
@@ -103,7 +105,12 @@ fun CommunityApp(
                     isAuthenticated = isAuthenticated,
                     onRequireAuth = { navController.navigate("auth") },
                     onOpenExperience = { id -> navController.navigate("detail/$id") },
-                    onOpenHost = { hostId -> navController.navigate("hostProfile/$hostId") }
+                    onOpenHost = { hostId -> navController.navigate("hostProfile/$hostId") },
+                    onOpenChat = { expId, peerId, peerName, expTitle ->
+                        val encodedName = Uri.encode(peerName)
+                        val encodedTitle = Uri.encode(expTitle)
+                        navController.navigate("chat/$expId/$peerId/$encodedName/$encodedTitle")
+                    }
                 )
             }
 
@@ -148,8 +155,36 @@ fun CommunityApp(
                     isAuthenticated = isAuthenticated,
                     onBack = { navController.popBackStack() },
                     onOpenHost = { hostId -> navController.navigate("hostProfile/$hostId") },
+                    onOpenChat = { experienceId, peerId, peerName, expTitle ->
+                        val encodedName = Uri.encode(peerName)
+                        val encodedTitle = Uri.encode(expTitle)
+                        navController.navigate("chat/$experienceId/$peerId/$encodedName/$encodedTitle")
+                    },
                     onRequireAuth = { navController.navigate("auth") },
                     onOpenBookings = { navigateTopLevel(TopLevelDestination.BOOKINGS.route) }
+                )
+            }
+
+            composable(
+                route = "chat/{experienceId}/{peerId}/{peerName}/{experienceTitle}",
+                arguments = listOf(
+                    navArgument("experienceId") { type = NavType.StringType },
+                    navArgument("peerId") { type = NavType.StringType },
+                    navArgument("peerName") { type = NavType.StringType },
+                    navArgument("experienceTitle") { type = NavType.StringType }
+                )
+            ) { entry ->
+                val expId = entry.arguments?.getString("experienceId").orEmpty()
+                val peerId = entry.arguments?.getString("peerId").orEmpty()
+                val peerName = Uri.decode(entry.arguments?.getString("peerName").orEmpty())
+                val expTitle = Uri.decode(entry.arguments?.getString("experienceTitle").orEmpty())
+                ChatScreen(
+                    experienceId = expId,
+                    experienceTitle = expTitle,
+                    peerId = peerId,
+                    peerName = peerName,
+                    repository = repository,
+                    onBack = { navController.popBackStack() }
                 )
             }
 
