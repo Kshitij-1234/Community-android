@@ -165,7 +165,7 @@ class CommunityRepository(
                 put("p_booking_date", bookingDate)
                 put("p_guest_count", guestCount)
             }
-        ).decodeSingle()
+        ).decodeAs()
     }
 
     suspend fun cancelBooking(bookingId: String) {
@@ -191,7 +191,7 @@ class CommunityRepository(
                     put("p_booking_id", bookingId)
                 }
             }
-        ).decodeSingle()
+        ).decodeAs()
     }
 
     suspend fun fetchMyBookings(): List<BookingWithExperience> {
