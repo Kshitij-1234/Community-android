@@ -249,56 +249,56 @@ fun ExperienceDetailScreen(
                     )
                 }
 
-                // Host Banner (GlassSurface)
-                GlassSurface(
+                // Clean Host Row (open editorial layout without redundant card chrome)
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
                         .clickable(enabled = exp.hostId != null) {
                             feedback?.click()
                             exp.hostId?.let(onOpenHost)
-                        },
-                    shape = RoundedCornerShape(18.dp)
+                        }
+                        .padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(12.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        modifier = Modifier.weight(1f)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            UserInitialAvatar(name = exp.hostName)
-                            Spacer(Modifier.width(12.dp))
-                            Column {
-                                Text("Hosted by", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text(exp.hostName, style = MaterialTheme.typography.titleMedium)
-                            }
+                        UserInitialAvatar(name = exp.hostName, size = 44.dp)
+                        Spacer(Modifier.width(12.dp))
+                        Column {
+                            Text("Hosted by", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(exp.hostName, style = MaterialTheme.typography.titleMedium)
                         }
-                        if (!isOwnHost && exp.hostId != null) {
-                            OutlinedButton(
-                                onClick = {
-                                    if (!isAuthenticated) {
-                                        onRequireAuth()
-                                        return@OutlinedButton
-                                    }
-                                    val previous = isFollowing
-                                    isFollowing = !previous
-                                    scope.launch {
-                                        try {
-                                            isFollowing = repository.toggleFollowHost(exp.hostId)
-                                        } catch (e: Exception) {
-                                            isFollowing = previous
-                                            errorMessage = e.toReadableMessage("Failed to update follow.")
-                                        }
+                    }
+                    if (!isOwnHost && exp.hostId != null) {
+                        OutlinedButton(
+                            onClick = {
+                                feedback?.click()
+                                if (!isAuthenticated) {
+                                    onRequireAuth()
+                                    return@OutlinedButton
+                                }
+                                val previous = isFollowing
+                                isFollowing = !previous
+                                scope.launch {
+                                    try {
+                                        isFollowing = repository.toggleFollowHost(exp.hostId)
+                                    } catch (e: Exception) {
+                                        isFollowing = previous
+                                        errorMessage = e.toReadableMessage("Failed to update follow.")
                                     }
                                 }
-                            ) {
-                                Text(if (isFollowing) "Following" else "Follow")
                             }
+                        ) {
+                            Text(if (isFollowing) "Following" else "Follow")
                         }
                     }
                 }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
 
                 if (!isOwnHost && exp.hostId != null) {
                     OutlinedButton(
@@ -404,15 +404,12 @@ private fun BookingSection(
     val platformFee = (basePrice * 0.10).roundToInt().toDouble()
     val totalPrice = basePrice + platformFee
 
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(20.dp)),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    GlassSurface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp)
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(
@@ -425,7 +422,7 @@ private fun BookingSection(
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.primary
                 )
-                Text("10% platform fee included", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("10% platform fee included", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
 
             if (isOwnHost) {
@@ -547,9 +544,9 @@ private fun BookingSection(
                     } else {
                         Text(
                             when {
-                                !isAuthenticated -> "Sign In to Book"
-                                isSoldOut -> "Sold Out for Selected Date"
-                                else -> "Reserve Spot"
+                                !isAuthenticated -> "Sign in to reserve"
+                                isSoldOut -> "Sold out for this date"
+                                else -> "Reserve spot"
                             }
                         )
                     }
@@ -729,7 +726,7 @@ private fun ReviewsSection(
                             enabled = !isSubmitting,
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text(if (existingReview == null) "Post Review" else "Save Review")
+                            Text(if (existingReview == null) "Post review" else "Save review")
                         }
                     }
                 }

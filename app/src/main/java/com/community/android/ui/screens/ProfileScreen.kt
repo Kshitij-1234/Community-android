@@ -15,6 +15,7 @@ import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -49,13 +50,13 @@ fun ProfileScreen(
     val displayName = repository.currentUserDisplayName(user)
 
     Column(
-        modifier = modifier.fillMaxSize().padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        modifier = modifier.fillMaxSize().padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
-        Text("Profile & Settings", style = MaterialTheme.typography.headlineLarge)
+        Text("Profile", style = MaterialTheme.typography.headlineLarge)
 
         GlassSurface(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 if (isAuthenticated && user != null) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         UserInitialAvatar(name = displayName, size = 54.dp)
@@ -77,10 +78,10 @@ fun ProfileScreen(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(14.dp)
                     ) {
-                        Text("Sign Out")
+                        Text("Sign out")
                     }
                 } else {
-                    Text("Guest Explorer", style = MaterialTheme.typography.titleLarge)
+                    Text("Guest explorer", style = MaterialTheme.typography.titleLarge)
                     Text(
                         text = "Sign in to reserve spots, follow hosts, write reviews, or publish experiences.",
                         style = MaterialTheme.typography.bodyMedium,
@@ -94,68 +95,68 @@ fun ProfileScreen(
                         modifier = Modifier.fillMaxWidth().height(46.dp),
                         shape = RoundedCornerShape(14.dp)
                     ) {
-                        Text("Sign In / Create Account")
+                        Text("Sign in or create account")
                     }
                 }
             }
         }
 
-        GlassSurface(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Appearance", style = MaterialTheme.typography.titleMedium)
-                Text(
-                    text = "Matches the website's 3-way System / Light / Dark switcher.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    ThemeMode.entries.forEach { mode ->
-                        FilterChip(
-                            selected = themeMode == mode,
-                            onClick = {
-                                feedback?.click()
-                                onChangeThemeMode(mode)
-                            },
-                            label = { Text(mode.label) }
-                        )
-                    }
-                }
-            }
-        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
 
-        GlassSurface(modifier = Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Theme", style = MaterialTheme.typography.titleMedium)
+            Text(
+                text = "Match your phone theme or pick light or dark.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             Row(
-                modifier = Modifier.fillMaxWidth().padding(16.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                    Icon(
-                        imageVector = if (sfxEnabled) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary
+                ThemeMode.entries.forEach { mode ->
+                    FilterChip(
+                        selected = themeMode == mode,
+                        onClick = {
+                            feedback?.click()
+                            onChangeThemeMode(mode)
+                        },
+                        label = { Text(mode.label) }
                     )
-                    Spacer(Modifier.width(12.dp))
-                    Column {
-                        Text("Click Sound & Haptics", style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            text = "Tactile pop + booking chime",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
                 }
-                Switch(
-                    checked = sfxEnabled,
-                    onCheckedChange = { enabled ->
-                        onToggleSfx(enabled)
-                        if (enabled) feedback?.success()
-                    }
-                )
             }
+        }
+
+        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                Icon(
+                    imageVector = if (sfxEnabled) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
+                Spacer(Modifier.width(12.dp))
+                Column {
+                    Text("Sound and touch feedback", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        text = "Subtle pop on taps and chime when confirmed",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            Switch(
+                checked = sfxEnabled,
+                onCheckedChange = { enabled ->
+                    onToggleSfx(enabled)
+                    if (enabled) feedback?.success()
+                }
+            )
         }
     }
 }

@@ -28,8 +28,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -85,40 +83,39 @@ fun Throwable.toReadableMessage(fallback: String = "Something went wrong."): Str
     val clean = raw.substringBefore("\nURL:").trim()
     return when {
         clean.contains("email_address_invalid", ignoreCase = true) ->
-            "Please enter a valid email address (test addresses like 1234@gmail.com are rejected)."
+            "Enter a valid email address (short numeric test emails are rejected)."
         clean.contains("invalid_credentials", ignoreCase = true) ->
             "Incorrect email or password."
         clean.contains("user_already_exists", ignoreCase = true) ->
-            "An account with this email already exists. Try Sign In instead."
+            "This email already has an account. Sign in instead."
         clean.contains("email_not_confirmed", ignoreCase = true) ->
-            "Please verify your email link before signing in."
+            "Verify your email link before signing in."
         clean.contains("rate_limit", ignoreCase = true) ->
-            "Email rate limit exceeded. Wait a minute or turn Confirm email OFF in Supabase."
+            "Too many emails requested. Wait a minute or disable Confirm email in Supabase."
         clean.isNotBlank() -> clean
         else -> fallback
     }
 }
 
-/** Frosted glassmorphic container with translucent tint, diagonal sheen, and luminous rim. */
+/** Frosted glassmorphic container reserved for high-focus cards, passes, and overlays. */
 @Composable
 fun GlassSurface(
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(22.dp),
-    alpha: Float = 0.78f,
+    alpha: Float = 0.80f,
     content: @Composable BoxScope.() -> Unit
 ) {
     val surface = MaterialTheme.colorScheme.surface
-    val highlight = Color.White.copy(alpha = 0.24f)
     val rimBrush = Brush.linearGradient(
         colors = listOf(
-            Color.White.copy(alpha = 0.45f),
+            Color.White.copy(alpha = 0.48f),
             MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)
         )
     )
     val fillBrush = Brush.linearGradient(
         colors = listOf(
             surface.copy(alpha = alpha),
-            surface.copy(alpha = (alpha - 0.14f).coerceAtLeast(0.45f))
+            surface.copy(alpha = (alpha - 0.14f).coerceAtLeast(0.48f))
         )
     )
 
@@ -126,11 +123,6 @@ fun GlassSurface(
         modifier = modifier
             .clip(shape)
             .background(fillBrush)
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(highlight.copy(alpha = 0.08f), Color.Transparent)
-                )
-            )
             .border(1.dp, rimBrush, shape),
         content = content
     )
@@ -180,15 +172,11 @@ fun ShimmerBox(
 
 @Composable
 fun ExperienceShimmerCard(modifier: Modifier = Modifier) {
-    GlassSurface(modifier = modifier.fillMaxWidth()) {
-        Column {
-            ShimmerBox(modifier = Modifier.fillMaxWidth().height(190.dp), shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                ShimmerBox(modifier = Modifier.fillMaxWidth(0.55f).height(14.dp))
-                ShimmerBox(modifier = Modifier.fillMaxWidth(0.85f).height(20.dp))
-                ShimmerBox(modifier = Modifier.fillMaxWidth(0.45f).height(14.dp))
-            }
-        }
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        ShimmerBox(modifier = Modifier.fillMaxWidth().height(200.dp), shape = RoundedCornerShape(20.dp))
+        ShimmerBox(modifier = Modifier.fillMaxWidth(0.50f).height(14.dp))
+        ShimmerBox(modifier = Modifier.fillMaxWidth(0.85f).height(22.dp))
+        ShimmerBox(modifier = Modifier.fillMaxWidth(0.35f).height(14.dp))
     }
 }
 
@@ -282,140 +270,170 @@ fun CategoryChipRow(
     }
 }
 
+/** Editorial card with distinct hierarchy: featured lead uses taller hero glass framing. */
 @Composable
 fun ExperienceCard(
     experience: Experience,
     onClick: () -> Unit,
+    featured: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val feedback = LocalUiFeedback.current
-    GlassSurface(
+    val imageHeight = if (featured) 248.dp else 188.dp
+
+    Column(
         modifier = modifier
             .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
             .clickable {
                 feedback?.click()
                 onClick()
-            },
-        shape = RoundedCornerShape(22.dp)
+            }
+            .padding(bottom = 6.dp)
     ) {
-        Column {
-            Box(modifier = Modifier.fillMaxWidth().height(195.dp)) {
-                AsyncImage(
-                    model = experience.imageUrl,
-                    contentDescription = experience.title,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxWidth().height(195.dp)
-                )
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(80.dp)
-                        .align(Alignment.BottomCenter)
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(Color.Transparent, Color(0x99000000))
-                            )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(imageHeight)
+                .clip(RoundedCornerShape(22.dp))
+        ) {
+            AsyncImage(
+                model = experience.imageUrl,
+                contentDescription = experience.title,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxWidth().height(imageHeight)
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(96.dp)
+                    .align(Alignment.BottomCenter)
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(Color.Transparent, Color(0xAA0E120F))
                         )
-                )
+                    )
+            )
 
-                GlassPhotoPill(modifier = Modifier.align(Alignment.TopStart).padding(12.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            painter = painterResource(categoryIconRes(experience.category)),
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Spacer(Modifier.width(5.dp))
-                        Text(
-                            text = experience.category,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = Color.White
-                        )
-                    }
-                }
-
-                GlassPhotoPill(modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp)) {
+            GlassPhotoPill(modifier = Modifier.align(Alignment.TopStart).padding(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        painter = painterResource(categoryIconRes(experience.category)),
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Spacer(Modifier.width(5.dp))
                     Text(
-                        text = "${formatInr(experience.pricePerPerson)} / person",
+                        text = experience.category,
                         style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.ExtraBold,
                         color = Color.White
                     )
                 }
             }
 
-            Column(modifier = Modifier.padding(16.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.LocationOn,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(Modifier.width(4.dp))
-                        Text(
-                            text = experience.location,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Default.Star,
-                            contentDescription = null,
-                            tint = Color(0xFFFBBF24),
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(Modifier.width(4.dp))
-                        Text(
-                            text = String.format(Locale.US, "%.1f (%d)", experience.rating, experience.reviewsCount),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                }
-
-                Spacer(Modifier.height(6.dp))
+            GlassPhotoPill(modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp)) {
                 Text(
-                    text = experience.title,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+                    text = "${formatInr(experience.pricePerPerson)} / person",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color.White
                 )
+            }
 
-                Spacer(Modifier.height(8.dp))
+            if (featured) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.align(Alignment.BottomStart).padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "Hosted by ${experience.hostName}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
+                    Icon(
+                        imageVector = Icons.Default.LocationOn,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(15.dp)
                     )
+                    Spacer(Modifier.width(4.dp))
                     Text(
-                        text = "Up to ${experience.maxGuests} guests",
+                        text = experience.location,
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary
+                        color = Color.White
                     )
                 }
             }
+        }
+
+        Spacer(Modifier.height(10.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (!featured) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.LocationOn,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = experience.location,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            } else {
+                Text(
+                    text = "Hosted by ${experience.hostName}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Default.Star,
+                    contentDescription = null,
+                    tint = Color(0xFFFBBF24),
+                    modifier = Modifier.size(15.dp)
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    text = String.format(Locale.US, "%.1f (%d)", experience.rating, experience.reviewsCount),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+        }
+
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = experience.title,
+            style = if (featured) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 4.dp)
+        )
+
+        if (!featured) {
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = "Hosted by ${experience.hostName}",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 4.dp)
+            )
         }
     }
 }

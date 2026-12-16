@@ -210,7 +210,7 @@ fun BookingsDashboardScreen(
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = "Offline Mode — Showing saved QR tickets from local Room DB",
+                        text = "Offline mode: saved tickets ready without signal",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onPrimaryContainer
                     )
@@ -416,7 +416,7 @@ private fun BookingCard(
     onConfirmCancel: () -> Unit
 ) {
     val canShowTicket = booking.status == "confirmed" || booking.status == "checked_in"
-    val statusLabel = if (booking.status == "checked_in") "Checked In ✓" else booking.status.replaceFirstChar { it.uppercase() }
+    val statusLabel = if (booking.status == "checked_in") "Checked in" else booking.status.replaceFirstChar { it.uppercase() }
     val feedback = LocalUiFeedback.current
 
     GlassSurface(
@@ -457,11 +457,21 @@ private fun BookingCard(
                         Spacer(Modifier.width(6.dp))
                         CategoryBadge(statusLabel)
                     }
-                    Text(
-                        text = "${booking.experience?.location ?: ""} • ${booking.bookingDate} • ${booking.guestCount} guest(s)",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = booking.bookingDate,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = "${booking.guestCount} ${if (booking.guestCount == 1) "guest" else "guests"}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
 
@@ -471,7 +481,7 @@ private fun BookingCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Total Paid: ${formatInr(booking.totalPrice)}",
+                    text = formatInr(booking.totalPrice),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary
@@ -487,7 +497,7 @@ private fun BookingCard(
                     ) {
                         Icon(Icons.Default.QrCode2, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Ticket Pass")
+                        Text("Ticket pass")
                     }
                 }
             }
@@ -529,7 +539,7 @@ private fun TicketPassDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Offline Ticket Pass") },
+        title = { Text("Offline ticket pass") },
         text = {
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -542,7 +552,7 @@ private fun TicketPassDialog(
                     textAlign = TextAlign.Center
                 )
                 Text(
-                    text = "${booking.bookingDate} • ${booking.guestCount} guest(s)",
+                    text = "${booking.bookingDate} for ${booking.guestCount} ${if (booking.guestCount == 1) "guest" else "guests"}",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -561,8 +571,8 @@ private fun TicketPassDialog(
                 }
 
                 Text(
-                    text = "CHECK-IN CODE",
-                    style = MaterialTheme.typography.labelMedium,
+                    text = "Check-in code",
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
@@ -591,7 +601,7 @@ private fun TicketPassDialog(
                             )
                             Spacer(Modifier.width(6.dp))
                             Text(
-                                text = "Checked In",
+                                text = "Checked in",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer
                             )

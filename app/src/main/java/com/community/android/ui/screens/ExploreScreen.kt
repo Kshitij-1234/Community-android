@@ -1,6 +1,5 @@
 package com.community.android.ui.screens
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,12 +13,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -36,13 +36,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
 import com.community.android.R
 import com.community.android.data.CommunityRepository
 import com.community.android.data.Experience
@@ -50,7 +45,6 @@ import com.community.android.ui.components.CategoryChipRow
 import com.community.android.ui.components.ErrorBanner
 import com.community.android.ui.components.ExperienceCard
 import com.community.android.ui.components.ExperienceShimmerCard
-import com.community.android.ui.components.GlassPhotoPill
 import com.community.android.ui.components.GlassSurface
 import com.community.android.ui.components.LocalUiFeedback
 import com.community.android.ui.components.toReadableMessage
@@ -101,10 +95,12 @@ fun ExploreScreen(
         }
     }
 
+    val isDefaultFeed = searchQuery.isBlank() && selectedCategory.equals("All", ignoreCase = true)
+
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
             Row(
@@ -115,26 +111,26 @@ fun ExploreScreen(
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                     GlassSurface(
                         shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.size(42.dp)
+                        modifier = Modifier.size(40.dp)
                     ) {
                         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             Icon(
                                 painter = painterResource(R.drawable.ic_compass),
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(22.dp)
+                                modifier = Modifier.size(21.dp)
                             )
                         }
                     }
-                    Spacer(Modifier.width(10.dp))
+                    Spacer(Modifier.width(12.dp))
                     Column {
                         Text(
-                            text = "Discover Experiences",
-                            style = MaterialTheme.typography.headlineMedium,
+                            text = "Local experiences",
+                            style = MaterialTheme.typography.headlineLarge,
                             color = MaterialTheme.colorScheme.onBackground
                         )
                         Text(
-                            text = "Curated local adventures & workshops",
+                            text = "Hosted by neighborhood guides",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -150,45 +146,10 @@ fun ExploreScreen(
         }
 
         item {
-            GlassSurface(shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
-                Box(modifier = Modifier.fillMaxWidth().height(156.dp)) {
-                    AsyncImage(
-                        model = "https://images.unsplash.com/photo-1469854523086-cc02fe5d8800?auto=format&fit=crop&w=1200&q=80",
-                        contentDescription = "Outdoor adventure with friends",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(22.dp))
-                    )
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(
-                                Brush.verticalGradient(
-                                    colors = listOf(Color(0x33000000), Color(0xBB0E120F))
-                                )
-                            )
-                    )
-                    GlassPhotoPill(modifier = Modifier.align(Alignment.TopStart).padding(12.dp)) {
-                        Text(
-                            text = "Curated Local Marketplace",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = Color.White
-                        )
-                    }
-                    Text(
-                        text = "Connect with local guides for treks, camps, workshops & culinary trails.",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = Color.White,
-                        modifier = Modifier.align(Alignment.BottomStart).padding(14.dp)
-                    )
-                }
-            }
-        }
-
-        item {
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                placeholder = { Text("Search title, city, category, or host...") },
+                placeholder = { Text("Search city, trek, food trail, or host") },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                 trailingIcon = {
                     if (searchQuery.isNotEmpty()) {
@@ -220,11 +181,11 @@ fun ExploreScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "${filtered.size} Experience${if (filtered.size == 1) "" else "s"} Available",
-                    style = MaterialTheme.typography.labelMedium,
+                    text = "${filtered.size} ${if (filtered.size == 1) "experience" else "experiences"} available",
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                if (searchQuery.isNotBlank() || selectedCategory != "All") {
+                if (!isDefaultFeed) {
                     TextButton(onClick = {
                         feedback?.click()
                         searchQuery = ""
@@ -247,29 +208,41 @@ fun ExploreScreen(
         } else if (filtered.isEmpty()) {
             item {
                 Column(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 40.dp),
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 36.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        text = "No matching experiences found",
-                        style = MaterialTheme.typography.titleMedium
+                        text = "No matching experiences",
+                        style = MaterialTheme.typography.titleLarge
                     )
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = "Try another city or clear your category filter.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(14.dp))
                     OutlinedButton(onClick = {
                         feedback?.click()
                         searchQuery = ""
                         selectedCategory = "All"
                     }) {
-                        Text("Clear all filters")
+                        Text("Clear filters")
                     }
                 }
             }
         } else {
-            items(filtered, key = { it.id }) { experience ->
-                ExperienceCard(
-                    experience = experience,
-                    onClick = { onOpenExperience(experience.id) }
-                )
+            itemsIndexed(filtered, key = { _, item -> item.id }) { index, experience ->
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    ExperienceCard(
+                        experience = experience,
+                        featured = isDefaultFeed && index == 0,
+                        onClick = { onOpenExperience(experience.id) }
+                    )
+                    if (index < filtered.lastIndex) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f))
+                    }
+                }
             }
         }
     }
