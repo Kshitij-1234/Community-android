@@ -62,13 +62,13 @@ This repo **reuses the Supabase PostgreSQL + Auth backend** from `../community-a
 
 ### Milestone 2 — Core Mobile Parity (Auth, Explore, Detail, Booking)
 - [x] Compiled APK ready for Auth, Explore, Detail, Host Profile, Follow, Reviews, Bookings, Host Create, Dashboard, and 3-way Theme.
-- [ ] Runtime verification on Android emulator/device after Milestone 1 SQL execution.
+- [x] Runtime verification on Android device (`KRMZPJ6X65VG8PTW`) with all Milestone 1–3 SQL migrations executed in Supabase.
 
-### Milestone 3 — Standout 3rd-Year Non-CRUD Pillars *(Pick 2–3 to Lock Scope)*
+### Milestone 3 — Standout 3rd-Year Non-CRUD Pillars
 - [x] **Option A — Offline-First QR Ticket Wallet + Host Check-In:** Room DB local cache + ZXing QR pass + 6-digit code + Google Code Scanner + `check_in_booking_atomic` RPC (live in Supabase).
 - [ ] **Option B — PostGIS Nearby Map + GPS/QR Host Check-In:** Geospatial `"within X km"` discovery, map pins, and host-side QR + geofence attendance verification.
-- [x] **Option C — Real-Time Traveler–Host Chat:** Live WebSocket messaging via `Supabase Realtime` (`messages` table, `ChatScreen`, `Message Host`, and `Inbox` tab; `20261216_realtime_chat.sql`).
-- [x] **Option D — Concurrency-Safe Capacity Locking:** Per-date slot limits (`max_guests`) with `SELECT ... FOR UPDATE` inside `create_booking_atomic` + live `get_remaining_spots` UI (`20261216_capacity_locking.sql`).
+- [x] **Option C — Real-Time Traveler–Host Chat:** Live WebSocket messaging via `Supabase Realtime` (`messages` table, `ChatScreen`, `Message Host`, and `Inbox` tab — live in Supabase).
+- [x] **Option D — Concurrency-Safe Capacity Locking:** Per-date slot limits (`max_guests`) with `SELECT ... FOR UPDATE` inside `create_booking_atomic` + live `get_remaining_spots` UI (live in Supabase).
 - [ ] **Option E — Smart Discovery / Ranking:** `pgvector` semantic search or multi-factor ranking (distance + rating + user history).
 
 ---
@@ -81,6 +81,7 @@ This repo **reuses the Supabase PostgreSQL + Auth backend** from `../community-a
 
 ## 4. Progress Log
 
+- **2026-12-16 (11):** Executed `20261216_capacity_locking.sql` and `20261216_realtime_chat.sql` in Supabase Dashboard; all 3 Milestone 3 systems (Offline Room QR + Scanner, `FOR UPDATE` Capacity Locking, Realtime Chat) live.
 - **2026-12-16 (10):** Implemented Milestone 3C (Real-Time Traveler–Host Chat via Supabase Realtime WebSockets, `messages` table + RLS, `ChatScreen`, `Message Host` button, and `Inbox` tab; `20261216_realtime_chat.sql`).
 - **2026-12-16 (9):** Implemented Milestone 3D (Concurrency-Safe Capacity Locking: `max_guests`, `FOR UPDATE` in `create_booking_atomic`, `get_remaining_spots`, live spots badge + sold-out guard in UI; `20261216_capacity_locking.sql`).
 - **2026-12-16 (8):** Verified `20261216_qr_checkin.sql` executed in Supabase Dashboard; Milestone 3A live end-to-end.
