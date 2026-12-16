@@ -54,6 +54,8 @@ data class Booking(
     @SerialName("guest_count") val guestCount: Int,
     @SerialName("total_price") val totalPrice: Double,
     val status: String,
+    @SerialName("checkin_code") val checkinCode: String = "",
+    @SerialName("checked_in_at") val checkedInAt: String? = null,
     @SerialName("created_at") val createdAt: String? = null
 )
 
@@ -77,6 +79,8 @@ data class BookingWithExperience(
     @SerialName("guest_count") val guestCount: Int,
     @SerialName("total_price") val totalPrice: Double,
     val status: String,
+    @SerialName("checkin_code") val checkinCode: String = "",
+    @SerialName("checked_in_at") val checkedInAt: String? = null,
     @SerialName("created_at") val createdAt: String? = null,
     val experience: BookingExperienceSummary? = null
 )

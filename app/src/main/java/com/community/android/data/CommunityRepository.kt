@@ -1,5 +1,8 @@
 package com.community.android.data
 
+import com.community.android.data.local.OfflineTicketDao
+import com.community.android.data.local.toBookingWithExperience
+import com.community.android.data.local.toOfflineEntity
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.providers.builtin.Email
@@ -174,13 +177,30 @@ class CommunityRepository(
         )
     }
 
+    suspend fun checkInBooking(
+        experienceId: String,
+        checkinCode: String,
+        bookingId: String? = null
+    ): Booking {
+        return supabase.postgrest.rpc(
+            function = "check_in_booking_atomic",
+            parameters = buildJsonObject {
+                put("p_experience_id", experienceId)
+                put("p_checkin_code", checkinCode.trim())
+                if (!bookingId.isNullOrBlank()) {
+                    put("p_booking_id", bookingId)
+                }
+            }
+        ).decodeSingle()
+    }
+
     suspend fun fetchMyBookings(): List<BookingWithExperience> {
         val user = currentUser() ?: return emptyList()
         return supabase.postgrest
             .from("bookings")
             .select(
                 Columns.raw(
-                    "id, experience_id, user_id, booking_date, guest_count, total_price, status, created_at, " +
+                    "id, experience_id, user_id, booking_date, guest_count, total_price, status, checkin_code, checked_in_at, created_at, " +
                         "experience:experiences(id, title, location, image_url, price_per_person, host_name, host_id)"
                 )
             ) {
@@ -188,6 +208,23 @@ class CommunityRepository(
                 order("booking_date", Order.ASCENDING)
             }
             .decodeList()
+    }
+
+    /** Caches latest bookings in Room SQLite and returns them even when offline. */
+    suspend fun syncAndLoadBookings(dao: OfflineTicketDao): Pair<List<BookingWithExperience>, Boolean> {
+        val user = currentUser() ?: return emptyList<BookingWithExperience>() to false
+        return try {
+            val remote = fetchMyBookings()
+            val now = System.currentTimeMillis()
+            dao.deleteForUser(user.id)
+            if (remote.isNotEmpty()) {
+                dao.upsertAll(remote.map { it.toOfflineEntity(now) })
+            }
+            remote to false
+        } catch (e: Exception) {
+            val cached = dao.getTicketsForUser(user.id).map { it.toBookingWithExperience() }
+            if (cached.isNotEmpty()) cached to true else throw e
+        }
     }
 
     suspend fun isFollowingHost(hostId: String): Boolean {

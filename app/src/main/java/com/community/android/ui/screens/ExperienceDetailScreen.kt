@@ -468,7 +468,8 @@ private fun BookingSection(
                     "${experience.title}\n" +
                         "Date: ${booking.bookingDate}\n" +
                         "Guests: ${booking.guestCount}\n" +
-                        "Total: ${formatInr(booking.totalPrice)}"
+                        "Total: ${formatInr(booking.totalPrice)}" +
+                        if (booking.checkinCode.isNotBlank()) "\nCheck-in Code: ${booking.checkinCode}" else ""
                 )
             },
             confirmButton = {

@@ -37,6 +37,10 @@ This repo **reuses the Supabase PostgreSQL + Auth backend** from `../community-a
 - [x] **Milestone 2 Screens & Data Layer Built & Compiled:**
   - `SupabaseClientProvider`, `CommunityRepository`, `Models`, `ThemePreferences`, `CommunityTheme` (exact website light/dark colors + 3-way switcher).
   - `ExploreScreen` (live catalog, instant search, 8 category chips), `AuthScreen` (email/password + calm existing-account switch + deep-link auto-login), `ExperienceDetailScreen` (booking widget + 10% fee + reviews + follow), `HostProfileScreen`, `CreateExperienceScreen`, `BookingsDashboardScreen`, `ProfileScreen`.
+- [x] **Milestone 3A — Offline-First QR Ticket Wallet + Host Check-In Scanner:**
+  - Room SQLite local cache (`CommunityDatabase`, `OfflineTicketEntity`, `OfflineTicketDao`) with automatic offline fallback banner in `BookingsDashboardScreen`.
+  - On-device ZXing QR Ticket Pass (`community-checkin:<bookingId>:<6-digit-code>`) + 6-digit backup code.
+  - Host Check-In dialog (`HostCheckInDialog`) with Google Play Services Code Scanner (`GmsBarcodeScanning`) and manual 6-digit verification calling `check_in_booking_atomic` (`20261216_qr_checkin.sql`).
 
 ---
 
@@ -55,7 +59,7 @@ This repo **reuses the Supabase PostgreSQL + Auth backend** from `../community-a
 - [ ] Runtime verification on Android emulator/device after Milestone 1 SQL execution.
 
 ### Milestone 3 — Standout 3rd-Year Non-CRUD Pillars *(Pick 2–3 to Lock Scope)*
-- [ ] **Option A — Offline-First QR Ticket Wallet:** Room DB local cache + signed/verifiable QR pass that works without network on treks/camps, plus background WorkManager sync.
+- [x] **Option A — Offline-First QR Ticket Wallet + Host Check-In:** Room DB local cache + ZXing QR pass + 6-digit code + Google Code Scanner + `check_in_booking_atomic` RPC. (Pending SQL execution in Supabase Dashboard.)
 - [ ] **Option B — PostGIS Nearby Map + GPS/QR Host Check-In:** Geospatial `"within X km"` discovery, map pins, and host-side QR + geofence attendance verification.
 - [ ] **Option C — Real-Time Chat + Push Alerts:** Traveler↔Host messaging via Supabase Realtime WebSockets + FCM notifications for bookings and followed hosts.
 - [ ] **Option D — Concurrency-Safe Capacity Locking:** Per-date slot limits with `SELECT ... FOR UPDATE` inside Postgres RPC to prevent double-booking races.
@@ -71,6 +75,7 @@ This repo **reuses the Supabase PostgreSQL + Auth backend** from `../community-a
 
 ## 4. Progress Log
 
+- **2026-12-16 (7):** Implemented Milestone 3A (Offline QR Ticket Wallet + 6-Digit Check-In Code + Host QR Scanner + Room SQLite cache + `20261216_qr_checkin.sql`), compiled (`BUILD SUCCESSFUL in 8m 58s`), and installed on `KRMZPJ6X65VG8PTW`.
 - **2026-12-12 (6):** Removed Google OAuth button per user choice (Option B: instant Email/Password auth), keeping `community://auth-callback` deep-link auto-login and calm duplicate-account switching.
 - **2026-12-12 (5):** Added Google OAuth (`Continue with Google`), `community://auth-callback` PKCE deep link (`AndroidManifest.xml` + `MainActivity.handleDeeplinks`), calm duplicate-account handling (`SignUpOutcome`), and verified `assembleDebug` (`53s`).
 - **2026-12-11 (4):** Executed `20261211_android_rpcs.sql` in Supabase SQL Editor (Milestone 1 complete) and tuned `gradle.properties` (`org.gradle.daemon=false`, `-Xmx1280m`) to keep RAM low.

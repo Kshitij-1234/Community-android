@@ -1,5 +1,7 @@
 package com.community.android.ui.screens
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -12,17 +14,28 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.QrCode2
+import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.material.icons.filled.WifiOff
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
@@ -37,18 +50,34 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.community.android.data.Booking
 import com.community.android.data.BookingWithExperience
 import com.community.android.data.CommunityRepository
 import com.community.android.data.Experience
 import com.community.android.data.FollowedHostSummary
+import com.community.android.data.local.CommunityDatabase
 import com.community.android.ui.components.CategoryBadge
 import com.community.android.ui.components.ErrorBanner
 import com.community.android.ui.components.ExperienceCard
 import com.community.android.ui.components.UserInitialAvatar
+import com.community.android.ui.components.buildTicketQrPayload
 import com.community.android.ui.components.formatInr
+import com.community.android.ui.components.generateQrBitmap
+import com.community.android.ui.components.parseTicketQrPayload
 import com.community.android.ui.components.toReadableMessage
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -70,7 +99,7 @@ fun BookingsDashboardScreen(
             Text("Your Dashboard", style = MaterialTheme.typography.headlineMedium)
             Spacer(Modifier.height(8.dp))
             Text(
-                text = "Sign in to manage your bookings, hosted experiences, and followed hosts.",
+                text = "Sign in to manage your bookings, offline QR tickets, hosted experiences, and followed hosts.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -86,11 +115,17 @@ fun BookingsDashboardScreen(
         return
     }
 
+    val context = LocalContext.current
+    val ticketDao = remember(context) { CommunityDatabase.getInstance(context).offlineTicketDao() }
+
     var selectedTab by remember { mutableIntStateOf(0) }
     var bookings by remember { mutableStateOf<List<BookingWithExperience>>(emptyList()) }
     var myExperiences by remember { mutableStateOf<List<Experience>>(emptyList()) }
     var followedHosts by remember { mutableStateOf<List<FollowedHostSummary>>(emptyList()) }
+    var isOfflineMode by remember { mutableStateOf(false) }
     var confirmingCancelId by remember { mutableStateOf<String?>(null) }
+    var activeTicketPass by remember { mutableStateOf<BookingWithExperience?>(null) }
+    var checkInTargetExperience by remember { mutableStateOf<Experience?>(null) }
     var isLoading by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
@@ -101,13 +136,17 @@ fun BookingsDashboardScreen(
             isLoading = true
             errorMessage = null
             try {
-                coroutineScope {
-                    val b = async { repository.fetchMyBookings() }
-                    val e = async { repository.fetchExperiencesByHost(uid) }
-                    val f = async { repository.fetchFollowedHosts() }
-                    bookings = b.await()
-                    myExperiences = e.await()
-                    followedHosts = f.await()
+                val (loadedBookings, offline) = repository.syncAndLoadBookings(ticketDao)
+                bookings = loadedBookings
+                isOfflineMode = offline
+
+                if (!offline) {
+                    coroutineScope {
+                        val e = async { repository.fetchExperiencesByHost(uid) }
+                        val f = async { repository.fetchFollowedHosts() }
+                        myExperiences = e.await()
+                        followedHosts = f.await()
+                    }
                 }
             } catch (ex: Exception) {
                 errorMessage = ex.toReadableMessage("Failed to load dashboard.")
@@ -136,6 +175,32 @@ fun BookingsDashboardScreen(
                 onClick = { selectedTab = 2 },
                 text = { Text("Following (${followedHosts.size})") }
             )
+        }
+
+        if (isOfflineMode) {
+            Surface(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.primaryContainer
+            ) {
+                Row(
+                    modifier = Modifier.padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.WifiOff,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = "Offline Mode — Showing saved QR tickets from local Room DB",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                }
+            }
         }
 
         errorMessage?.let {
@@ -167,7 +232,9 @@ fun BookingsDashboardScreen(
                                 BookingCard(
                                     booking = booking,
                                     isConfirmingCancel = confirmingCancelId == booking.id,
+                                    isOfflineMode = isOfflineMode,
                                     onOpenExperience = { onOpenExperience(booking.experienceId) },
+                                    onOpenTicketPass = { activeTicketPass = booking },
                                     onAskCancel = { confirmingCancelId = booking.id },
                                     onDismissCancel = { confirmingCancelId = null },
                                     onConfirmCancel = {
@@ -197,7 +264,18 @@ fun BookingsDashboardScreen(
                             }
                         } else {
                             items(myExperiences, key = { it.id }) { exp ->
-                                ExperienceCard(exp, onClick = { onOpenExperience(exp.id) })
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    ExperienceCard(exp, onClick = { onOpenExperience(exp.id) })
+                                    Button(
+                                        onClick = { checkInTargetExperience = exp },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = RoundedCornerShape(14.dp)
+                                    ) {
+                                        Icon(Icons.Default.QrCodeScanner, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.width(8.dp))
+                                        Text("Check In Guest (QR / Code)")
+                                    }
+                                }
                             }
                         }
                     }
@@ -243,17 +321,37 @@ fun BookingsDashboardScreen(
             }
         }
     }
+
+    activeTicketPass?.let { booking ->
+        TicketPassDialog(
+            booking = booking,
+            onDismiss = { activeTicketPass = null }
+        )
+    }
+
+    checkInTargetExperience?.let { exp ->
+        HostCheckInDialog(
+            experience = exp,
+            repository = repository,
+            onDismiss = { checkInTargetExperience = null }
+        )
+    }
 }
 
 @Composable
 private fun BookingCard(
     booking: BookingWithExperience,
     isConfirmingCancel: Boolean,
+    isOfflineMode: Boolean,
     onOpenExperience: () -> Unit,
+    onOpenTicketPass: () -> Unit,
     onAskCancel: () -> Unit,
     onDismissCancel: () -> Unit,
     onConfirmCancel: () -> Unit
 ) {
+    val canShowTicket = booking.status == "confirmed" || booking.status == "checked_in"
+    val statusLabel = if (booking.status == "checked_in") "Checked In ✓" else booking.status.replaceFirstChar { it.uppercase() }
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -272,7 +370,7 @@ private fun BookingCard(
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.weight(1f)
                 )
-                CategoryBadge(booking.status.replaceFirstChar { it.uppercase() })
+                CategoryBadge(statusLabel)
             }
 
             Text(
@@ -293,22 +391,268 @@ private fun BookingCard(
                     color = MaterialTheme.colorScheme.primary
                 )
 
-                if (booking.status == "confirmed") {
-                    if (isConfirmingCancel) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            TextButton(onClick = onDismissCancel) { Text("Keep") }
-                            Button(
-                                onClick = onConfirmCancel,
-                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
-                            ) {
-                                Text("Confirm Cancel")
-                            }
+                if (canShowTicket && booking.checkinCode.isNotBlank()) {
+                    Button(
+                        onClick = onOpenTicketPass,
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Icon(Icons.Default.QrCode2, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Ticket Pass")
+                    }
+                }
+            }
+
+            if (booking.status == "confirmed" && !isOfflineMode) {
+                if (isConfirmingCancel) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End
+                    ) {
+                        TextButton(onClick = onDismissCancel) { Text("Keep") }
+                        Spacer(Modifier.width(6.dp))
+                        Button(
+                            onClick = onConfirmCancel,
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                        ) {
+                            Text("Confirm Cancel")
                         }
-                    } else {
-                        OutlinedButton(onClick = onAskCancel) { Text("Cancel") }
+                    }
+                } else {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        OutlinedButton(onClick = onAskCancel) { Text("Cancel Booking") }
                     }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun TicketPassDialog(
+    booking: BookingWithExperience,
+    onDismiss: () -> Unit
+) {
+    val payload = remember(booking.id, booking.checkinCode) {
+        buildTicketQrPayload(booking.id, booking.checkinCode)
+    }
+    val qrBitmap = remember(payload) { generateQrBitmap(payload, sizePx = 512) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Offline Ticket Pass") },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = booking.experience?.title ?: "Experience",
+                    style = MaterialTheme.typography.titleMedium,
+                    textAlign = TextAlign.Center
+                )
+                Text(
+                    text = "${booking.bookingDate} • ${booking.guestCount} guest(s)",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Color.White)
+                        .padding(12.dp)
+                ) {
+                    Image(
+                        bitmap = qrBitmap.asImageBitmap(),
+                        contentDescription = "Booking QR Ticket",
+                        modifier = Modifier.size(200.dp)
+                    )
+                }
+
+                Text(
+                    text = "CHECK-IN CODE",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = booking.checkinCode,
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 28.sp,
+                    letterSpacing = 6.sp,
+                    color = MaterialTheme.colorScheme.primary
+                )
+
+                if (booking.status == "checked_in") {
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.primaryContainer
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                Icons.Default.CheckCircle,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = "Checked In",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
+                    }
+                } else {
+                    Text(
+                        text = "Show this QR or 6-digit code to your host on arrival (works offline).",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = onDismiss) { Text("Done") }
+        }
+    )
+}
+
+@Composable
+private fun HostCheckInDialog(
+    experience: Experience,
+    repository: CommunityRepository,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var manualCode by remember { mutableStateOf("") }
+    var isVerifying by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var checkedInBooking by remember { mutableStateOf<Booking?>(null) }
+
+    fun verifyTicket(code: String, bookingId: String? = null) {
+        val cleaned = code.trim()
+        if (cleaned.length != 6 || !cleaned.all { it.isDigit() }) {
+            errorMessage = "Enter a valid 6-digit check-in code."
+            return
+        }
+        errorMessage = null
+        checkedInBooking = null
+        isVerifying = true
+        scope.launch {
+            try {
+                checkedInBooking = repository.checkInBooking(
+                    experienceId = experience.id,
+                    checkinCode = cleaned,
+                    bookingId = bookingId
+                )
+                manualCode = ""
+            } catch (e: Exception) {
+                errorMessage = e.toReadableMessage("Check-in failed.")
+            } finally {
+                isVerifying = false
+            }
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Host Check-In") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = experience.title,
+                    style = MaterialTheme.typography.titleMedium
+                )
+
+                Button(
+                    onClick = {
+                        errorMessage = null
+                        val options = GmsBarcodeScannerOptions.Builder()
+                            .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
+                            .enableAutoZoom()
+                            .build()
+                        GmsBarcodeScanning.getClient(context, options)
+                            .startScan()
+                            .addOnSuccessListener { barcode ->
+                                val raw = barcode.rawValue.orEmpty()
+                                val parsed = parseTicketQrPayload(raw)
+                                if (parsed == null) {
+                                    errorMessage = "Unrecognized QR ticket."
+                                } else {
+                                    verifyTicket(parsed.checkinCode, parsed.bookingId)
+                                }
+                            }
+                            .addOnFailureListener { e ->
+                                errorMessage = e.message ?: "Camera scan failed. Enter the 6-digit code below."
+                            }
+                    },
+                    enabled = !isVerifying,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Icon(Icons.Default.QrCodeScanner, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Scan Guest QR Code")
+                }
+
+                OutlinedTextField(
+                    value = manualCode,
+                    onValueChange = { input ->
+                        manualCode = input.filter { it.isDigit() }.take(6)
+                    },
+                    label = { Text("Or enter 6-digit check-in code") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                OutlinedButton(
+                    onClick = { verifyTicket(manualCode) },
+                    enabled = !isVerifying && manualCode.length == 6,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    if (isVerifying) {
+                        CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+                    } else {
+                        Text("Verify 6-Digit Code")
+                    }
+                }
+
+                errorMessage?.let { ErrorBanner(it) }
+
+                checkedInBooking?.let { booking ->
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp)) {
+                            Text(
+                                text = "Checked In ✓",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                            Text(
+                                text = "${booking.guestCount} guest(s) • ${booking.bookingDate} • Code ${booking.checkinCode}",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Close") }
+        }
+    )
 }
