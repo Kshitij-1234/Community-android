@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.QrCodeScanner
@@ -31,13 +32,17 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -86,8 +91,45 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BookingsDashboardScreen(
+    repository: CommunityRepository,
+    isAuthenticated: Boolean,
+    onRequireAuth: () -> Unit,
+    onBack: () -> Unit,
+    onOpenExperience: (String) -> Unit,
+    onOpenHost: (String) -> Unit,
+    onOpenChat: (experienceId: String, peerId: String, peerName: String, experienceTitle: String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Bookings & tickets") },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    }
+                }
+            )
+        }
+    ) { scaffoldPadding ->
+        Box(modifier = modifier.fillMaxSize().padding(scaffoldPadding)) {
+            BookingsDashboardBody(
+                repository = repository,
+                isAuthenticated = isAuthenticated,
+                onRequireAuth = onRequireAuth,
+                onOpenExperience = onOpenExperience,
+                onOpenHost = onOpenHost,
+                onOpenChat = onOpenChat
+            )
+        }
+    }
+}
+
+@Composable
+private fun BookingsDashboardBody(
     repository: CommunityRepository,
     isAuthenticated: Boolean,
     onRequireAuth: () -> Unit,

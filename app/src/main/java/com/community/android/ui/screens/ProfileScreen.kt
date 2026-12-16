@@ -1,5 +1,6 @@
 package com.community.android.ui.screens
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -8,11 +9,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material3.Button
@@ -27,7 +30,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import com.community.android.R
 import com.community.android.data.CommunityRepository
 import com.community.android.ui.components.GlassSurface
 import com.community.android.ui.components.LocalUiFeedback
@@ -43,6 +49,7 @@ fun ProfileScreen(
     sfxEnabled: Boolean,
     onChangeThemeMode: (ThemeMode) -> Unit,
     onToggleSfx: (Boolean) -> Unit,
+    onOpenBookings: () -> Unit,
     onRequireAuth: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -55,7 +62,7 @@ fun ProfileScreen(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 104.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
         Text("Profile", style = MaterialTheme.typography.headlineLarge)
@@ -103,6 +110,46 @@ fun ProfileScreen(
                         Text("Sign in or create account")
                     }
                 }
+            }
+        }
+
+        // Direct shortcut to Offline QR Ticket Wallet, Hosted Check-In, and Follows
+        GlassSurface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(22.dp))
+                .clickable {
+                    feedback?.click()
+                    onOpenBookings()
+                }
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_nav_ticket),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(24.dp)
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Column {
+                        Text("Bookings & offline QR tickets", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            text = "Tickets, hosted check-in scanner, and follows",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
 

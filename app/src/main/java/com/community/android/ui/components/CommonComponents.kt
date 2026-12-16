@@ -447,6 +447,248 @@ fun ExperienceCard(
     }
 }
 
+/** Instagram-style edge-to-edge feed post for Home: Host header + full-bleed photo + actions + caption. */
+@Composable
+fun FeedPostCard(
+    experience: Experience,
+    isFollowingHost: Boolean,
+    isOwnHost: Boolean,
+    onOpenDetail: () -> Unit,
+    onOpenHost: (String) -> Unit,
+    onToggleFollow: (String) -> Unit,
+    onOpenChat: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val feedback = LocalUiFeedback.current
+    val ringBrush = Brush.linearGradient(
+        colors = listOf(Color(0xFF34D399), Color(0xFF234C36), Color(0xFFF59E0B))
+    )
+
+    Column(modifier = modifier.fillMaxWidth()) {
+        // Post header: avatar + host name + location + Follow button
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .weight(1f)
+                    .clickable(enabled = experience.hostId != null) {
+                        feedback?.click()
+                        experience.hostId?.let(onOpenHost)
+                    }
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .border(2.dp, ringBrush, CircleShape)
+                        .padding(3.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    UserInitialAvatar(name = experience.hostName, size = 34.dp)
+                }
+                Spacer(Modifier.width(10.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = experience.hostName,
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = experience.location,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            if (!isOwnHost && experience.hostId != null) {
+                Spacer(Modifier.width(8.dp))
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (isFollowingHost) {
+                        MaterialTheme.colorScheme.surfaceVariant
+                    } else {
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                    },
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .border(
+                            width = 1.dp,
+                            color = if (isFollowingHost) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
+                            shape = RoundedCornerShape(10.dp)
+                        )
+                        .clickable {
+                            feedback?.click()
+                            onToggleFollow(experience.hostId)
+                        }
+                ) {
+                    Text(
+                        text = if (isFollowingHost) "Following" else "Follow",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (isFollowingHost) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
+                    )
+                }
+            }
+        }
+
+        // Full-bleed edge-to-edge media (4:3 mobile feed proportion)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(4f / 3f)
+                .clickable {
+                    feedback?.click()
+                    onOpenDetail()
+                }
+        ) {
+            AsyncImage(
+                model = experience.imageUrl,
+                contentDescription = experience.title,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+            GlassPhotoPill(modifier = Modifier.align(Alignment.TopStart).padding(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        painter = painterResource(categoryIconRes(experience.category)),
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Spacer(Modifier.width(5.dp))
+                    Text(
+                        text = experience.category,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Color.White
+                    )
+                }
+            }
+            GlassPhotoPill(modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp)) {
+                Text(
+                    text = "${formatInr(experience.pricePerPerson)} / person",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color.White
+                )
+            }
+        }
+
+        // Instagram-style action icon row under photo
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable {
+                            feedback?.click()
+                            onOpenDetail()
+                        }
+                        .padding(horizontal = 4.dp, vertical = 2.dp)
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_nav_ticket),
+                        contentDescription = "Book",
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Spacer(Modifier.width(5.dp))
+                    Text(
+                        text = "Reserve",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+
+                if (!isOwnHost && experience.hostId != null) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_nav_chat),
+                        contentDescription = "Message host",
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier
+                            .size(22.dp)
+                            .clickable {
+                                feedback?.click()
+                                onOpenChat()
+                            }
+                    )
+                }
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Default.Star,
+                        contentDescription = null,
+                        tint = Color(0xFFFBBF24),
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = String.format(Locale.US, "%.1f (%d)", experience.rating, experience.reviewsCount),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            }
+
+            Text(
+                text = "Max ${experience.maxGuests} guests",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+
+        // Caption block
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable {
+                    feedback?.click()
+                    onOpenDetail()
+                }
+                .padding(horizontal = 14.dp)
+                .padding(bottom = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                text = experience.title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (!experience.description.isNullOrBlank()) {
+                Text(
+                    text = experience.description,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
 @Composable
 fun ErrorBanner(message: String, modifier: Modifier = Modifier) {
     Surface(

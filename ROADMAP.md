@@ -85,6 +85,7 @@ This repo **reuses the Supabase PostgreSQL + Auth backend** from `../community-a
 
 ## 4. Progress Log
 
+- **2026-12-16 (15):** Redesigned navigation & Home feed after Instagram reference: Home feed (top `+`/brand/ticket bar + Host Stories rail + full-bleed FeedPostCards), dedicated Chats & Search tabs, Profile + Host tabs, 7 new SVG nav icons (`ic_nav_*.xml`), and floating frosted glass 5-icon pill dock with hover/press-hold name tooltips.
 - **2026-12-16 (14):** Tuned entire UI for `360x800` (`9:20`) mobile portrait ratio: `16:10` / `16:9` `aspectRatio` photo cards, equal-width 4-tab pill switcher in Bookings, above-the-fold Explore header, readable `15sp` body scale, and scrollable Profile settings.
 - **2026-12-16 (13):** Applied `frontend-design` pass (editorial hierarchy on Explore with featured lead card, open hairline sections on Detail & Profile, reserved glassmorphism for photo overlays & booking passbook, removed generic `•` chains & all-caps labels).
 - **2026-12-16 (12):** Upgraded UI with Lucide-matched SVG Vector Drawables (`res/drawable/ic_*.xml`), `GlassSurface`/`GlassPhotoPill` glassmorphism, animated shimmer skeletons, full-bleed detail hero, booking card thumbnails, and synthesized `AudioTrack` click/chime SFX + haptics (`UiFeedbackController`).
