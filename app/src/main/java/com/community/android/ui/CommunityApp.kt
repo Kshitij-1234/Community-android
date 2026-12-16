@@ -1,6 +1,7 @@
 package com.community.android.ui
 
 import android.net.Uri
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddCircleOutline
@@ -8,8 +9,10 @@ import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -17,6 +20,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -25,6 +29,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.community.android.data.CommunityRepository
+import com.community.android.ui.components.LocalUiFeedback
 import com.community.android.ui.screens.AuthScreen
 import com.community.android.ui.screens.BookingsDashboardScreen
 import com.community.android.ui.screens.ChatScreen
@@ -51,9 +56,12 @@ private enum class TopLevelDestination(
 fun CommunityApp(
     repository: CommunityRepository,
     themeMode: ThemeMode,
-    onChangeThemeMode: (ThemeMode) -> Unit
+    sfxEnabled: Boolean,
+    onChangeThemeMode: (ThemeMode) -> Unit,
+    onToggleSfx: (Boolean) -> Unit
 ) {
     val navController = rememberNavController()
+    val feedback = LocalUiFeedback.current
     val sessionStatus by repository.sessionStatus.collectAsState()
     val isAuthenticated = sessionStatus is SessionStatus.Authenticated
 
@@ -74,13 +82,26 @@ fun CommunityApp(
     Scaffold(
         bottomBar = {
             if (showBottomBar) {
-                NavigationBar {
+                NavigationBar(
+                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
+                    modifier = Modifier.border(
+                        width = 1.dp,
+                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)
+                    )
+                ) {
                     TopLevelDestination.entries.forEach { dest ->
                         NavigationBarItem(
                             selected = currentRoute == dest.route,
-                            onClick = { navigateTopLevel(dest.route) },
+                            onClick = {
+                                feedback?.click()
+                                navigateTopLevel(dest.route)
+                            },
                             icon = { Icon(dest.icon, contentDescription = dest.label) },
-                            label = { Text(dest.label) }
+                            label = { Text(dest.label) },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                indicatorColor = MaterialTheme.colorScheme.primaryContainer
+                            )
                         )
                     }
                 }
@@ -130,7 +151,9 @@ fun CommunityApp(
                     repository = repository,
                     isAuthenticated = isAuthenticated,
                     themeMode = themeMode,
+                    sfxEnabled = sfxEnabled,
                     onChangeThemeMode = onChangeThemeMode,
+                    onToggleSfx = onToggleSfx,
                     onRequireAuth = { navController.navigate("auth") }
                 )
             }

@@ -1,5 +1,6 @@
 package com.community.android.ui.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -12,8 +13,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -57,6 +60,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -68,6 +72,10 @@ import com.community.android.data.Experience
 import com.community.android.data.Review
 import com.community.android.ui.components.CategoryBadge
 import com.community.android.ui.components.ErrorBanner
+import com.community.android.ui.components.GlassPhotoPill
+import com.community.android.ui.components.GlassSurface
+import com.community.android.ui.components.LocalUiFeedback
+import com.community.android.ui.components.ShimmerBox
 import com.community.android.ui.components.UserInitialAvatar
 import com.community.android.ui.components.formatInr
 import com.community.android.ui.components.toReadableMessage
@@ -98,6 +106,7 @@ fun ExperienceDetailScreen(
     var isLoading by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+    val feedback = LocalUiFeedback.current
 
     val currentUserId = repository.currentUser()?.id
 
@@ -127,24 +136,15 @@ fun ExperienceDetailScreen(
 
     LaunchedEffect(experienceId, isAuthenticated) { reloadDetail() }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(experience?.title ?: "Experience", maxLines = 1) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                }
-            )
-        }
-    ) { padding ->
+    Scaffold { padding ->
         if (isLoading) {
-            Box(
-                modifier = Modifier.fillMaxSize().padding(padding),
-                contentAlignment = Alignment.Center
+            Column(
+                modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                CircularProgressIndicator()
+                ShimmerBox(modifier = Modifier.fillMaxWidth().height(240.dp), shape = RoundedCornerShape(22.dp))
+                ShimmerBox(modifier = Modifier.fillMaxWidth(0.75f).height(26.dp))
+                ShimmerBox(modifier = Modifier.fillMaxWidth().height(160.dp), shape = RoundedCornerShape(20.dp))
             }
             return@Scaffold
         }
@@ -152,6 +152,8 @@ fun ExperienceDetailScreen(
         val exp = experience
         if (exp == null) {
             Column(modifier = Modifier.fillMaxSize().padding(padding).padding(20.dp)) {
+                OutlinedButton(onClick = onBack) { Text("Back") }
+                Spacer(Modifier.height(12.dp))
                 ErrorBanner(errorMessage ?: "Experience not found.")
             }
             return@Scaffold
@@ -164,36 +166,72 @@ fun ExperienceDetailScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
+                .padding(bottom = padding.calculateBottomPadding())
                 .verticalScroll(rememberScrollState())
         ) {
-            AsyncImage(
-                model = exp.imageUrl,
-                contentDescription = exp.title,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxWidth().height(250.dp)
-            )
+            Box(modifier = Modifier.fillMaxWidth().height(290.dp)) {
+                AsyncImage(
+                    model = exp.imageUrl,
+                    contentDescription = exp.title,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(Color(0x66000000), Color.Transparent, Color(0xBB0E120F))
+                            )
+                        )
+                )
+
+                Box(
+                    modifier = Modifier
+                        .statusBarsPadding()
+                        .padding(14.dp)
+                        .size(42.dp)
+                        .clip(CircleShape)
+                        .background(Color(0x990E120F))
+                        .border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape)
+                        .clickable {
+                            feedback?.click()
+                            onBack()
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Back",
+                        tint = Color.White
+                    )
+                }
+
+                GlassPhotoPill(modifier = Modifier.align(Alignment.BottomStart).padding(14.dp)) {
+                    Text(
+                        text = exp.category,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Color.White
+                    )
+                }
+
+                GlassPhotoPill(modifier = Modifier.align(Alignment.BottomEnd).padding(14.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.Star, null, tint = Color(0xFFFBBF24), modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            text = String.format(Locale.US, "%.1f (%d)", avgRating, totalReviews),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = Color.White
+                        )
+                    }
+                }
+            }
 
             Column(
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    CategoryBadge(exp.category)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.Star, null, tint = Color(0xFFFBBF24), modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text(
-                            text = String.format(Locale.US, "%.1f (%d reviews)", avgRating, totalReviews),
-                            style = MaterialTheme.typography.labelMedium
-                        )
-                    }
-                }
-
                 Text(text = exp.title, style = MaterialTheme.typography.headlineMedium)
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -211,19 +249,18 @@ fun ExperienceDetailScreen(
                     )
                 }
 
-                // Host Banner
-                Surface(
+                // Host Banner (GlassSurface)
+                GlassSurface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(16.dp))
-                        .clip(RoundedCornerShape(16.dp))
                         .clickable(enabled = exp.hostId != null) {
+                            feedback?.click()
                             exp.hostId?.let(onOpenHost)
                         },
-                    color = MaterialTheme.colorScheme.surface
+                    shape = RoundedCornerShape(18.dp)
                 ) {
                     Row(
-                        modifier = Modifier.padding(12.dp),
+                        modifier = Modifier.fillMaxWidth().padding(12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
@@ -338,6 +375,7 @@ private fun BookingSection(
     var bookingError by remember { mutableStateOf<String?>(null) }
     var confirmedBooking by remember { mutableStateOf<Booking?>(null) }
     val scope = rememberCoroutineScope()
+    val feedback = LocalUiFeedback.current
 
     suspend fun refreshSpots() {
         isCheckingSpots = true
@@ -443,7 +481,12 @@ private fun BookingSection(
                 ) {
                     Text("Guests (1–${maxOf(1, maxAllowedGuests)})", style = MaterialTheme.typography.titleMedium)
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = { if (guestCount > 1) guestCount-- }) {
+                        IconButton(onClick = {
+                            if (guestCount > 1) {
+                                feedback?.click()
+                                guestCount--
+                            }
+                        }) {
                             Icon(Icons.Default.Remove, contentDescription = "Decrease guests")
                         }
                         Text(
@@ -451,7 +494,12 @@ private fun BookingSection(
                             style = MaterialTheme.typography.titleMedium,
                             modifier = Modifier.padding(horizontal = 8.dp)
                         )
-                        IconButton(onClick = { if (guestCount < maxAllowedGuests) guestCount++ }) {
+                        IconButton(onClick = {
+                            if (guestCount < maxAllowedGuests) {
+                                feedback?.click()
+                                guestCount++
+                            }
+                        }) {
                             Icon(Icons.Default.Add, contentDescription = "Increase guests")
                         }
                     }
@@ -480,6 +528,7 @@ private fun BookingSection(
                                     bookingDate = selectedDate.toString(),
                                     guestCount = guestCount
                                 )
+                                feedback?.success()
                                 refreshSpots()
                             } catch (e: Exception) {
                                 bookingError = e.toReadableMessage("Booking failed.")
@@ -602,6 +651,7 @@ private fun ReviewsSection(
     var isSubmitting by remember { mutableStateOf(false) }
     var reviewError by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+    val feedback = LocalUiFeedback.current
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Traveler Reviews (${reviews.size})", style = MaterialTheme.typography.titleLarge)
@@ -636,7 +686,10 @@ private fun ReviewsSection(
                         )
                         Row {
                             for (star in 1..5) {
-                                IconButton(onClick = { rating = star }) {
+                                IconButton(onClick = {
+                                    feedback?.click()
+                                    rating = star
+                                }) {
                                     Icon(
                                         imageVector = if (star <= rating) Icons.Default.Star else Icons.Outlined.StarBorder,
                                         contentDescription = "$star stars",
@@ -664,6 +717,7 @@ private fun ReviewsSection(
                                 scope.launch {
                                     try {
                                         repository.submitReview(experienceId, rating, comment)
+                                        feedback?.success()
                                         onReviewSubmitted()
                                     } catch (e: Exception) {
                                         reviewError = e.toReadableMessage("Failed to submit review.")

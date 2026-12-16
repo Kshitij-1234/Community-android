@@ -53,6 +53,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -60,6 +61,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil3.compose.AsyncImage
 import com.community.android.data.Booking
 import com.community.android.data.BookingWithExperience
 import com.community.android.data.ChatThreadSummary
@@ -70,6 +72,8 @@ import com.community.android.data.local.CommunityDatabase
 import com.community.android.ui.components.CategoryBadge
 import com.community.android.ui.components.ErrorBanner
 import com.community.android.ui.components.ExperienceCard
+import com.community.android.ui.components.GlassSurface
+import com.community.android.ui.components.LocalUiFeedback
 import com.community.android.ui.components.UserInitialAvatar
 import com.community.android.ui.components.buildTicketQrPayload
 import com.community.android.ui.components.formatInr
@@ -118,6 +122,7 @@ fun BookingsDashboardScreen(
     }
 
     val context = LocalContext.current
+    val feedback = LocalUiFeedback.current
     val ticketDao = remember(context) { CommunityDatabase.getInstance(context).offlineTicketDao() }
 
     var selectedTab by remember { mutableIntStateOf(0) }
@@ -412,33 +417,53 @@ private fun BookingCard(
 ) {
     val canShowTicket = booking.status == "confirmed" || booking.status == "checked_in"
     val statusLabel = if (booking.status == "checked_in") "Checked In ✓" else booking.status.replaceFirstChar { it.uppercase() }
+    val feedback = LocalUiFeedback.current
 
-    Card(
+    GlassSurface(
         modifier = Modifier
             .fillMaxWidth()
-            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(16.dp))
-            .clickable(onClick = onOpenExperience),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            .clickable {
+                feedback?.click()
+                onOpenExperience()
+            },
+        shape = RoundedCornerShape(18.dp)
     ) {
-        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = booking.experience?.title ?: "Experience",
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.weight(1f)
-                )
-                CategoryBadge(statusLabel)
+                val thumbUrl = booking.experience?.imageUrl.orEmpty()
+                if (thumbUrl.isNotBlank()) {
+                    AsyncImage(
+                        model = thumbUrl,
+                        contentDescription = booking.experience?.title,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.size(58.dp).clip(RoundedCornerShape(12.dp))
+                    )
+                }
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = booking.experience?.title ?: "Experience",
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        CategoryBadge(statusLabel)
+                    }
+                    Text(
+                        text = "${booking.experience?.location ?: ""} • ${booking.bookingDate} • ${booking.guestCount} guest(s)",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
-
-            Text(
-                text = "${booking.experience?.location ?: ""} • ${booking.bookingDate} • ${booking.guestCount} guest(s)",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -454,7 +479,10 @@ private fun BookingCard(
 
                 if (canShowTicket && booking.checkinCode.isNotBlank()) {
                     Button(
-                        onClick = onOpenTicketPass,
+                        onClick = {
+                            feedback?.click()
+                            onOpenTicketPass()
+                        },
                         shape = RoundedCornerShape(12.dp)
                     ) {
                         Icon(Icons.Default.QrCode2, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -592,6 +620,7 @@ private fun HostCheckInDialog(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val feedback = LocalUiFeedback.current
     val scope = rememberCoroutineScope()
     var manualCode by remember { mutableStateOf("") }
     var isVerifying by remember { mutableStateOf(false) }
@@ -614,6 +643,7 @@ private fun HostCheckInDialog(
                     checkinCode = cleaned,
                     bookingId = bookingId
                 )
+                feedback?.success()
                 manualCode = ""
             } catch (e: Exception) {
                 errorMessage = e.toReadableMessage("Check-in failed.")

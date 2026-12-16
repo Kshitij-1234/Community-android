@@ -21,6 +21,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,12 +31,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
 import com.community.android.data.CommunityRepository
 import com.community.android.data.EXPERIENCE_CATEGORIES
 import com.community.android.data.PRESET_HOST_IMAGES
 import com.community.android.ui.components.ErrorBanner
+import com.community.android.ui.components.GlassSurface
+import com.community.android.ui.components.LocalUiFeedback
 import com.community.android.ui.components.toReadableMessage
 import kotlinx.coroutines.launch
 
@@ -88,6 +94,7 @@ fun CreateExperienceScreen(
     var isSubmitting by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+    val feedback = LocalUiFeedback.current
 
     Column(
         modifier = modifier
@@ -126,7 +133,7 @@ fun CreateExperienceScreen(
                 readOnly = true,
                 label = { Text("Category") },
                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryExpanded) },
-                modifier = Modifier.menuAnchor().fillMaxWidth()
+                modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth()
             )
             ExposedDropdownMenu(
                 expanded = categoryExpanded,
@@ -189,8 +196,22 @@ fun CreateExperienceScreen(
         ) {
             PRESET_HOST_IMAGES.forEach { (label, url) ->
                 AssistChip(
-                    onClick = { imageUrl = url },
+                    onClick = {
+                        feedback?.click()
+                        imageUrl = url
+                    },
                     label = { Text(label) }
+                )
+            }
+        }
+
+        if (imageUrl.isNotBlank()) {
+            GlassSurface(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                AsyncImage(
+                    model = imageUrl,
+                    contentDescription = "Cover preview",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(16.dp))
                 )
             }
         }
@@ -241,6 +262,7 @@ fun CreateExperienceScreen(
                             description = description,
                             maxGuests = maxGuests
                         )
+                        feedback?.success()
                         onCreated(created.id)
                     } catch (e: Exception) {
                         errorMessage = e.toReadableMessage("Failed to publish experience.")

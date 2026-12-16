@@ -47,6 +47,10 @@ This repo **reuses the Supabase PostgreSQL + Auth backend** from `../community-a
 - [x] **Milestone 3C — Real-Time Traveler–Host Chat (`Supabase Realtime`):**
   - `messages` table with participant RLS + `supabase_realtime` publication (`20261216_realtime_chat.sql`).
   - `ChatScreen` live WebSocket stream (`postgresChangeFlow`), `Message Host` button on `ExperienceDetailScreen`, and `Inbox` tab in `BookingsDashboardScreen`.
+- [x] **UI Polish, SVG Icons, Glassmorphism & SFX:**
+  - Custom Lucide-matched SVG Vector Drawables (`res/drawable/ic_*.xml`) for brand & 8 categories.
+  - `GlassSurface`, `GlassPhotoPill`, frosted Bottom Navigation Bar, animated `ExperienceShimmerCard` skeletons, edge-to-edge hero headers, and live cover previews.
+  - Synthesized `AudioTrack` click pop + ascending booking/check-in chime + haptic feedback (`UiFeedbackController`) with toggle in `ProfileScreen`.
 
 ---
 
@@ -81,6 +85,7 @@ This repo **reuses the Supabase PostgreSQL + Auth backend** from `../community-a
 
 ## 4. Progress Log
 
+- **2026-12-16 (12):** Upgraded UI with Lucide-matched SVG Vector Drawables (`res/drawable/ic_*.xml`), `GlassSurface`/`GlassPhotoPill` glassmorphism, animated shimmer skeletons, full-bleed detail hero, booking card thumbnails, and synthesized `AudioTrack` click/chime SFX + haptics (`UiFeedbackController`).
 - **2026-12-16 (11):** Executed `20261216_capacity_locking.sql` and `20261216_realtime_chat.sql` in Supabase Dashboard; all 3 Milestone 3 systems (Offline Room QR + Scanner, `FOR UPDATE` Capacity Locking, Realtime Chat) live.
 - **2026-12-16 (10):** Implemented Milestone 3C (Real-Time Traveler–Host Chat via Supabase Realtime WebSockets, `messages` table + RLS, `ChatScreen`, `Message Host` button, and `Inbox` tab; `20261216_realtime_chat.sql`).
 - **2026-12-16 (9):** Implemented Milestone 3D (Concurrency-Safe Capacity Locking: `max_guests`, `FOR UPDATE` in `create_booking_atomic`, `get_remaining_spots`, live spots badge + sold-out guard in UI; `20261216_capacity_locking.sql`).

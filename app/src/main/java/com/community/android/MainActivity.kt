@@ -5,6 +5,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -13,6 +14,8 @@ import com.community.android.data.CommunityRepository
 import com.community.android.data.SupabaseClientProvider
 import com.community.android.data.ThemePreferences
 import com.community.android.ui.CommunityApp
+import com.community.android.ui.components.LocalUiFeedback
+import com.community.android.ui.components.rememberUiFeedbackController
 import com.community.android.ui.theme.CommunityTheme
 import com.community.android.ui.theme.ThemeMode
 import io.github.jan.supabase.auth.handleDeeplinks
@@ -29,16 +32,24 @@ class MainActivity : ComponentActivity() {
         setContent {
             val repository = remember { CommunityRepository() }
             val themeMode by themePrefs.themeMode.collectAsState(initial = ThemeMode.SYSTEM)
+            val sfxEnabled by themePrefs.sfxEnabled.collectAsState(initial = true)
+            val feedback = rememberUiFeedbackController(sfxEnabled = sfxEnabled)
             val scope = rememberCoroutineScope()
 
             CommunityTheme(themeMode = themeMode) {
-                CommunityApp(
-                    repository = repository,
-                    themeMode = themeMode,
-                    onChangeThemeMode = { mode ->
-                        scope.launch { themePrefs.setThemeMode(mode) }
-                    }
-                )
+                CompositionLocalProvider(LocalUiFeedback provides feedback) {
+                    CommunityApp(
+                        repository = repository,
+                        themeMode = themeMode,
+                        sfxEnabled = sfxEnabled,
+                        onChangeThemeMode = { mode ->
+                            scope.launch { themePrefs.setThemeMode(mode) }
+                        },
+                        onToggleSfx = { enabled ->
+                            scope.launch { themePrefs.setSfxEnabled(enabled) }
+                        }
+                    )
+                }
             }
         }
     }
