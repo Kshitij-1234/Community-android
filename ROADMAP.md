@@ -85,6 +85,7 @@ This repo **reuses the Supabase PostgreSQL + Auth backend** from `../community-a
 
 ## 4. Progress Log
 
+- **2026-12-17 (18):** Bumped app version to `v0.2.0-beta.1` (`versionCode = 2`), rebuilt installable APK, and tagged GitHub release `v0.2.0-beta.1`.
 - **2026-12-16 (17):** Added custom Golden-Hour Trail vector app logo (`ic_brand_logo.xml`) and adaptive Android launcher icon (`mipmap-anydpi-v26/ic_launcher.xml` + `ic_launcher_round.xml`), wired into `AndroidManifest.xml`, Home header, and Auth screen.
 - **2026-12-16 (16):** Applied Golden-Hour Trail palette (`#FF6B35` → `#F59E0B` Sunset gradients + `#10B981` Emerald + Obsidian/Ivory), spring-bounce `GradientActionButton`s, interactive Host Story Highlight viewer, live scarcity/going counts, trip countdown badges (`Today!`/`In X days`), VIP Entry Pass header, and `ConfettiBurstOverlay` on booking & check-in.
 - **2026-12-16 (15):** Redesigned navigation & Home feed after Instagram reference: Home feed (top `+`/brand/ticket bar + Host Stories rail + full-bleed FeedPostCards), dedicated Chats & Search tabs, Profile + Host tabs, 7 new SVG nav icons (`ic_nav_*.xml`), and floating frosted glass 5-icon pill dock with hover/press-hold name tooltips.
