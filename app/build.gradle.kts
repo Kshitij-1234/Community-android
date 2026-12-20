@@ -36,6 +36,11 @@ android {
             "SUPABASE_PUBLISHABLE_KEY",
             "\"${localProps.getProperty("SUPABASE_PUBLISHABLE_KEY", "")}\""
         )
+        buildConfigField(
+            "String",
+            "RAZORPAY_KEY_ID",
+            "\"${localProps.getProperty("RAZORPAY_KEY_ID", "")}\""
+        )
     }
 
     buildTypes {
@@ -92,6 +97,7 @@ dependencies {
     ksp(libs.androidx.room.compiler)
     implementation(libs.zxing.core)
     implementation(libs.play.services.code.scanner)
+    implementation(libs.razorpay.checkout)
 
     debugImplementation(libs.androidx.ui.tooling)
 }

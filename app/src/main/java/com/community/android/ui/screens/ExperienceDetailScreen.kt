@@ -1,5 +1,6 @@
 package com.community.android.ui.screens
 
+import android.app.Activity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -64,12 +65,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.community.android.data.Booking
 import com.community.android.data.CommunityRepository
 import com.community.android.data.Experience
+import com.community.android.data.RazorpayPaymentBridge
 import com.community.android.data.Review
 import com.community.android.ui.components.CategoryBadge
 import com.community.android.ui.components.ConfettiBurstOverlay
@@ -377,10 +380,12 @@ private fun BookingSection(
     var remainingSpots by remember { mutableStateOf<Int?>(null) }
     var isCheckingSpots by remember { mutableStateOf(false) }
     var isBooking by remember { mutableStateOf(false) }
+    var awaitingPayment by remember { mutableStateOf(false) }
     var bookingError by remember { mutableStateOf<String?>(null) }
     var confirmedBooking by remember { mutableStateOf<Booking?>(null) }
     val scope = rememberCoroutineScope()
     val feedback = LocalUiFeedback.current
+    val activity = LocalContext.current as? Activity
 
     suspend fun refreshSpots() {
         isCheckingSpots = true
@@ -395,6 +400,37 @@ private fun BookingSection(
             remainingSpots = null
         } finally {
             isCheckingSpots = false
+        }
+    }
+
+    LaunchedEffect(experience.id) {
+        RazorpayPaymentBridge.outcomes.collect { outcome ->
+            if (!awaitingPayment) return@collect
+            awaitingPayment = false
+            when (outcome) {
+                is RazorpayPaymentBridge.PaymentOutcome.Success -> {
+                    try {
+                        confirmedBooking = repository.createBooking(
+                            experienceId = experience.id,
+                            bookingDate = selectedDate.toString(),
+                            guestCount = guestCount,
+                            paymentId = outcome.paymentId,
+                            paymentStatus = "paid"
+                        )
+                        feedback?.success()
+                        refreshSpots()
+                    } catch (e: Exception) {
+                        bookingError = e.toReadableMessage("Payment succeeded (${outcome.paymentId}), but booking failed.")
+                        refreshSpots()
+                    } finally {
+                        isBooking = false
+                    }
+                }
+                is RazorpayPaymentBridge.PaymentOutcome.Failure -> {
+                    bookingError = outcome.message
+                    isBooking = false
+                }
+            }
         }
     }
 
@@ -521,12 +557,16 @@ private fun BookingSection(
 
                 bookingError?.let { ErrorBanner(it) }
 
+                val razorpayReady = remember { RazorpayPaymentBridge.isConfigured() }
+
                 GradientActionButton(
                     text = when {
+                        isBooking && razorpayReady -> "Processing payment..."
                         isBooking -> "Locking your spot..."
-                        !isAuthenticated -> "Sign in to claim spot"
+                        !isAuthenticated -> if (razorpayReady) "Sign in to pay & book" else "Sign in to claim spot"
                         isSoldOut -> "Sold out for this date"
-                        else -> "Claim your spot"
+                        razorpayReady -> "Pay ${formatInr(totalPrice)} & Claim Spot"
+                        else -> "Claim Spot (Demo Pay)"
                     },
                     enabled = !isBooking && !isSoldOut,
                     modifier = Modifier.fillMaxWidth(),
@@ -535,26 +575,61 @@ private fun BookingSection(
                             onRequireAuth()
                             return@GradientActionButton
                         }
+                        if (razorpayReady && activity == null) {
+                            bookingError = "Unable to open checkout screen from this context."
+                            return@GradientActionButton
+                        }
                         bookingError = null
                         isBooking = true
                         scope.launch {
                             try {
-                                confirmedBooking = repository.createBooking(
-                                    experienceId = experience.id,
-                                    bookingDate = selectedDate.toString(),
-                                    guestCount = guestCount
-                                )
-                                feedback?.success()
-                                refreshSpots()
+                                val spots = runCatching {
+                                    repository.fetchRemainingSpots(experience.id, selectedDate.toString())
+                                }.getOrNull()
+                                if (spots != null && guestCount > spots) {
+                                    bookingError = if (spots == 0) {
+                                        "Sold out for $selectedDate."
+                                    } else {
+                                        "Only $spots spot(s) remaining for $selectedDate."
+                                    }
+                                    isBooking = false
+                                    refreshSpots()
+                                    return@launch
+                                }
+                                if (razorpayReady && activity != null) {
+                                    awaitingPayment = true
+                                    RazorpayPaymentBridge.startCheckout(
+                                        activity = activity,
+                                        experienceTitle = experience.title,
+                                        amountInr = totalPrice,
+                                        userEmail = repository.currentUser()?.email
+                                    )
+                                } else {
+                                    // Direct booking fallback until RAZORPAY_KEY_ID is added to local.properties
+                                    confirmedBooking = repository.createBooking(
+                                        experienceId = experience.id,
+                                        bookingDate = selectedDate.toString(),
+                                        guestCount = guestCount
+                                    )
+                                    feedback?.success()
+                                    refreshSpots()
+                                    isBooking = false
+                                }
                             } catch (e: Exception) {
-                                bookingError = e.toReadableMessage("Booking failed.")
-                                refreshSpots()
-                            } finally {
+                                awaitingPayment = false
                                 isBooking = false
+                                bookingError = e.toReadableMessage("Could not complete booking.")
                             }
                         }
                     }
                 )
+                if (!razorpayReady) {
+                    Text(
+                        text = "Razorpay Test Checkout ready — add RAZORPAY_KEY_ID later to enable live test gateway.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
     }
@@ -596,6 +671,13 @@ private fun BookingSection(
                         Text(experience.title, style = MaterialTheme.typography.titleMedium)
                         Text("${booking.bookingDate} (${formatTripCountdown(booking.bookingDate)})")
                         Text("${booking.guestCount} ${if (booking.guestCount == 1) "guest" else "guests"} · Total ${formatInr(booking.totalPrice)}")
+                        if (booking.paymentId.isNotBlank()) {
+                            Text(
+                                text = "Razorpay Test ID: ${booking.paymentId}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                         if (booking.checkinCode.isNotBlank()) {
                             Text(
                                 text = "Check-in code: ${booking.checkinCode}",

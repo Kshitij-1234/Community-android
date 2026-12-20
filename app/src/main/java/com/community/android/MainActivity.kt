@@ -11,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import com.community.android.data.CommunityRepository
+import com.community.android.data.RazorpayPaymentBridge
 import com.community.android.data.SupabaseClientProvider
 import com.community.android.data.ThemePreferences
 import com.community.android.ui.CommunityApp
@@ -18,13 +19,16 @@ import com.community.android.ui.components.LocalUiFeedback
 import com.community.android.ui.components.rememberUiFeedbackController
 import com.community.android.ui.theme.CommunityTheme
 import com.community.android.ui.theme.ThemeMode
+import com.razorpay.Checkout
+import com.razorpay.PaymentResultListener
 import io.github.jan.supabase.auth.handleDeeplinks
 import kotlinx.coroutines.launch
 
-class MainActivity : ComponentActivity() {
+class MainActivity : ComponentActivity(), PaymentResultListener {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        Checkout.preload(applicationContext)
         SupabaseClientProvider.client.handleDeeplinks(intent)
 
         val themePrefs = ThemePreferences(applicationContext)
@@ -58,5 +62,13 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         SupabaseClientProvider.client.handleDeeplinks(intent)
+    }
+
+    override fun onPaymentSuccess(razorpayPaymentId: String?) {
+        RazorpayPaymentBridge.dispatchSuccess(razorpayPaymentId)
+    }
+
+    override fun onPaymentError(code: Int, response: String?) {
+        RazorpayPaymentBridge.dispatchError(code, response)
     }
 }

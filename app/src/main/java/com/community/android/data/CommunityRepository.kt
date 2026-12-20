@@ -176,15 +176,22 @@ class CommunityRepository(
     suspend fun createBooking(
         experienceId: String,
         bookingDate: String,
-        guestCount: Int
+        guestCount: Int,
+        paymentId: String? = null,
+        paymentStatus: String = "paid"
     ): Booking {
+        val params = buildJsonObject {
+            put("p_experience_id", experienceId)
+            put("p_booking_date", bookingDate)
+            put("p_guest_count", guestCount)
+            if (!paymentId.isNullOrBlank()) {
+                put("p_payment_id", paymentId)
+                put("p_payment_status", paymentStatus)
+            }
+        }
         return supabase.postgrest.rpc(
             function = "create_booking_atomic",
-            parameters = buildJsonObject {
-                put("p_experience_id", experienceId)
-                put("p_booking_date", bookingDate)
-                put("p_guest_count", guestCount)
-            }
+            parameters = params
         ).decodeAs()
     }
 
@@ -216,18 +223,34 @@ class CommunityRepository(
 
     suspend fun fetchMyBookings(): List<BookingWithExperience> {
         val user = currentUser() ?: return emptyList()
-        return supabase.postgrest
-            .from("bookings")
-            .select(
-                Columns.raw(
-                    "id, experience_id, user_id, booking_date, guest_count, total_price, status, checkin_code, checked_in_at, created_at, " +
-                        "experience:experiences(id, title, location, image_url, price_per_person, host_name, host_id)"
-                )
-            ) {
-                filter { eq("user_id", user.id) }
-                order("booking_date", Order.ASCENDING)
-            }
-            .decodeList()
+        return try {
+            supabase.postgrest
+                .from("bookings")
+                .select(
+                    Columns.raw(
+                        "id, experience_id, user_id, booking_date, guest_count, total_price, status, checkin_code, checked_in_at, payment_id, payment_status, payment_provider, created_at, " +
+                            "experience:experiences(id, title, location, image_url, price_per_person, host_name, host_id)"
+                    )
+                ) {
+                    filter { eq("user_id", user.id) }
+                    order("booking_date", Order.ASCENDING)
+                }
+                .decodeList()
+        } catch (_: Exception) {
+            // Backwards-compatible fallback before 20261220_razorpay_payments.sql is executed
+            supabase.postgrest
+                .from("bookings")
+                .select(
+                    Columns.raw(
+                        "id, experience_id, user_id, booking_date, guest_count, total_price, status, checkin_code, checked_in_at, created_at, " +
+                            "experience:experiences(id, title, location, image_url, price_per_person, host_name, host_id)"
+                    )
+                ) {
+                    filter { eq("user_id", user.id) }
+                    order("booking_date", Order.ASCENDING)
+                }
+                .decodeList()
+        }
     }
 
     /** Caches latest bookings in Room SQLite and returns them even when offline. */

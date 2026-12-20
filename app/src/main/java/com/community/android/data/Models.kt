@@ -58,6 +58,9 @@ data class Booking(
     val status: String,
     @SerialName("checkin_code") val checkinCode: String = "",
     @SerialName("checked_in_at") val checkedInAt: String? = null,
+    @SerialName("payment_id") val paymentId: String = "",
+    @SerialName("payment_status") val paymentStatus: String = "paid",
+    @SerialName("payment_provider") val paymentProvider: String = "razorpay_test",
     @SerialName("created_at") val createdAt: String? = null
 )
 
@@ -83,6 +86,9 @@ data class BookingWithExperience(
     val status: String,
     @SerialName("checkin_code") val checkinCode: String = "",
     @SerialName("checked_in_at") val checkedInAt: String? = null,
+    @SerialName("payment_id") val paymentId: String = "",
+    @SerialName("payment_status") val paymentStatus: String = "paid",
+    @SerialName("payment_provider") val paymentProvider: String = "razorpay_test",
     @SerialName("created_at") val createdAt: String? = null,
     val experience: BookingExperienceSummary? = null
 )
