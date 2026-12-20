@@ -83,7 +83,7 @@ import com.community.android.ui.components.UserInitialAvatar
 import com.community.android.ui.components.formatInr
 import com.community.android.ui.components.formatTripCountdown
 import com.community.android.ui.components.toReadableMessage
-import com.community.android.ui.theme.SunriseCoral
+import com.community.android.ui.theme.AccentOrange
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -457,7 +457,7 @@ private fun BookingSection(
                     shape = RoundedCornerShape(12.dp),
                     color = when {
                         isSoldOut -> MaterialTheme.colorScheme.error.copy(alpha = 0.14f)
-                        remainingSpots != null && remainingSpots!! <= 4 -> SunriseCoral.copy(alpha = 0.16f)
+                        remainingSpots != null && remainingSpots!! <= 4 -> AccentOrange.copy(alpha = 0.16f)
                         else -> MaterialTheme.colorScheme.primaryContainer
                     },
                     modifier = Modifier.fillMaxWidth()
@@ -475,7 +475,7 @@ private fun BookingSection(
                         style = MaterialTheme.typography.labelMedium,
                         color = when {
                             isSoldOut -> MaterialTheme.colorScheme.error
-                            remainingSpots != null && remainingSpots!! <= 4 -> SunriseCoral
+                            remainingSpots != null && remainingSpots!! <= 4 -> AccentOrange
                             else -> MaterialTheme.colorScheme.onPrimaryContainer
                         },
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)

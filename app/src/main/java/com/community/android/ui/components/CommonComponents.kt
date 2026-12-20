@@ -12,6 +12,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -37,6 +38,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -65,10 +68,9 @@ import coil3.compose.AsyncImage
 import com.community.android.R
 import com.community.android.data.EXPERIENCE_CATEGORIES
 import com.community.android.data.Experience
-import com.community.android.ui.theme.ElectricEmerald
-import com.community.android.ui.theme.SunriseCoral
-import com.community.android.ui.theme.SunsetGradient
-import com.community.android.ui.theme.WarmAmber
+import com.community.android.ui.theme.AccentOrange
+import com.community.android.ui.theme.PlayMateGreenGradient
+import com.community.android.ui.theme.PrimaryGreen
 import java.text.NumberFormat
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
@@ -82,10 +84,8 @@ private val inrFormatter = NumberFormat.getIntegerInstance(
     Locale.Builder().setLanguage("en").setRegion("IN").build()
 )
 
-/** Formats a numeric price in Indian Rupees matching the website's en-IN format. */
 fun formatInr(amount: Double): String = "₹${inrFormatter.format(amount.roundToLong())}"
 
-/** Returns an anticipation countdown label for a YYYY-MM-DD booking date. */
 fun formatTripCountdown(bookingDate: String): String {
     return runCatching {
         val target = LocalDate.parse(bookingDate)
@@ -99,21 +99,116 @@ fun formatTripCountdown(bookingDate: String): String {
     }.getOrDefault(bookingDate)
 }
 
-/** High-energy gradient CTA button with spring bounce animation and SFX on tap. */
+@DrawableRes
+fun categoryIconRes(category: String): Int = when (category.trim().lowercase()) {
+    "trekking" -> R.drawable.ic_mountain
+    "camping" -> R.drawable.ic_tent
+    "food" -> R.drawable.ic_utensils
+    "photography" -> R.drawable.ic_camera
+    "workshops" -> R.drawable.ic_palette
+    "cycling" -> R.drawable.ic_bike
+    "nature" -> R.drawable.ic_trees
+    else -> R.drawable.ic_sparkles
+}
+
+fun Throwable.toReadableMessage(fallback: String = "Something went wrong."): String {
+    val raw = message ?: return fallback
+    val clean = raw.substringBefore("\nURL:").trim()
+    return when {
+        clean.contains("email_address_invalid", ignoreCase = true) ->
+            "Enter a valid email address (short numeric test emails are rejected)."
+        clean.contains("invalid_credentials", ignoreCase = true) ->
+            "Incorrect email or password."
+        clean.contains("user_already_exists", ignoreCase = true) ->
+            "This email already has an account. Sign in instead."
+        clean.contains("email_not_confirmed", ignoreCase = true) ->
+            "Verify your email link before signing in."
+        clean.contains("rate_limit", ignoreCase = true) ->
+            "Too many emails requested. Wait a minute or disable Confirm email in Supabase."
+        clean.isNotBlank() -> clean
+        else -> fallback
+    }
+}
+
+/** PlayMate-style top-left brand lockup: 48dp green-to-orange gradient logo + title + tagline. */
+@Composable
+fun PlayMateBrandHeader(
+    title: String = "Community",
+    subtitle: String = "Find your crew. Explore local spots.",
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Image(
+            painter = painterResource(R.drawable.ic_brand_logo),
+            contentDescription = title,
+            modifier = Modifier.size(48.dp)
+        )
+        Spacer(Modifier.width(12.dp))
+        Column {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+/** Elevated dark-slate card matching PlayMate's SurfaceDark + CardBackground border. */
+@Composable
+fun GlassSurface(
+    modifier: Modifier = Modifier,
+    shape: Shape = RoundedCornerShape(20.dp),
+    alpha: Float = 1f,
+    content: @Composable BoxScope.() -> Unit
+) {
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = alpha))
+            .border(1.dp, MaterialTheme.colorScheme.outline, shape),
+        content = content
+    )
+}
+
+@Composable
+fun GlassPhotoPill(
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit
+) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(50))
+            .background(Color(0xB80F1215))
+            .border(1.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(50))
+            .padding(horizontal = 10.dp, vertical = 5.dp),
+        content = content
+    )
+}
+
+/** PlayMate PrimaryGreen CTA button with subtle spring bounce and click SFX. */
 @Composable
 fun GradientActionButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    brush: Brush = SunsetGradient,
+    brush: Brush = PlayMateGreenGradient,
     leadingContent: (@Composable () -> Unit)? = null
 ) {
     val feedback = LocalUiFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed && enabled) 0.96f else 1f,
+        targetValue = if (pressed && enabled) 0.97f else 1f,
         animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
         label = "ctaBounce"
     )
@@ -122,7 +217,7 @@ fun GradientActionButton(
         modifier = modifier
             .scale(scale)
             .height(50.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(14.dp))
             .background(
                 if (enabled) brush else Brush.linearGradient(
                     listOf(Color.Gray.copy(alpha = 0.35f), Color.Gray.copy(alpha = 0.25f))
@@ -164,7 +259,6 @@ private data class ConfettiParticle(
     val color: Color
 )
 
-/** Celebratory particle burst overlay for booking confirmations and QR check-ins. */
 @Composable
 fun ConfettiBurstOverlay(
     visible: Boolean,
@@ -173,7 +267,7 @@ fun ConfettiBurstOverlay(
     if (!visible) return
     val progress = remember { Animatable(0f) }
     val particles = remember {
-        val palette = listOf(SunriseCoral, WarmAmber, ElectricEmerald, Color.White)
+        val palette = listOf(PrimaryGreen, AccentOrange, Color(0xFF27AE60), Color.White)
         List(36) { idx ->
             ConfettiParticle(
                 angleRad = (idx * 10f + Random.nextFloat() * 14f) * (Math.PI.toFloat() / 180f),
@@ -206,87 +300,6 @@ fun ConfettiBurstOverlay(
     }
 }
 
-/** Maps experience categories to custom Lucide-matched SVG Vector Drawables. */
-@DrawableRes
-fun categoryIconRes(category: String): Int = when (category.trim().lowercase()) {
-    "trekking" -> R.drawable.ic_mountain
-    "camping" -> R.drawable.ic_tent
-    "food" -> R.drawable.ic_utensils
-    "photography" -> R.drawable.ic_camera
-    "workshops" -> R.drawable.ic_palette
-    "cycling" -> R.drawable.ic_bike
-    "nature" -> R.drawable.ic_trees
-    else -> R.drawable.ic_sparkles
-}
-
-/** Strips raw HTTP URL/header dumps from supabase-kt exceptions into clean user messages. */
-fun Throwable.toReadableMessage(fallback: String = "Something went wrong."): String {
-    val raw = message ?: return fallback
-    val clean = raw.substringBefore("\nURL:").trim()
-    return when {
-        clean.contains("email_address_invalid", ignoreCase = true) ->
-            "Enter a valid email address (short numeric test emails are rejected)."
-        clean.contains("invalid_credentials", ignoreCase = true) ->
-            "Incorrect email or password."
-        clean.contains("user_already_exists", ignoreCase = true) ->
-            "This email already has an account. Sign in instead."
-        clean.contains("email_not_confirmed", ignoreCase = true) ->
-            "Verify your email link before signing in."
-        clean.contains("rate_limit", ignoreCase = true) ->
-            "Too many emails requested. Wait a minute or disable Confirm email in Supabase."
-        clean.isNotBlank() -> clean
-        else -> fallback
-    }
-}
-
-/** Frosted glassmorphic container reserved for high-focus cards, passes, and overlays. */
-@Composable
-fun GlassSurface(
-    modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(22.dp),
-    alpha: Float = 0.80f,
-    content: @Composable BoxScope.() -> Unit
-) {
-    val surface = MaterialTheme.colorScheme.surface
-    val rimBrush = Brush.linearGradient(
-        colors = listOf(
-            Color.White.copy(alpha = 0.48f),
-            MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)
-        )
-    )
-    val fillBrush = Brush.linearGradient(
-        colors = listOf(
-            surface.copy(alpha = alpha),
-            surface.copy(alpha = (alpha - 0.14f).coerceAtLeast(0.48f))
-        )
-    )
-
-    Box(
-        modifier = modifier
-            .clip(shape)
-            .background(fillBrush)
-            .border(1.dp, rimBrush, shape),
-        content = content
-    )
-}
-
-/** High-contrast dark frosted glass pill designed to sit cleanly over photographs. */
-@Composable
-fun GlassPhotoPill(
-    modifier: Modifier = Modifier,
-    content: @Composable BoxScope.() -> Unit
-) {
-    Box(
-        modifier = modifier
-            .clip(RoundedCornerShape(50))
-            .background(Color(0xA60E120F))
-            .border(1.dp, Color.White.copy(alpha = 0.30f), RoundedCornerShape(50))
-            .padding(horizontal = 12.dp, vertical = 6.dp),
-        content = content
-    )
-}
-
-/** Animated luminous shimmer skeleton matching the website's loading waves. */
 @Composable
 fun ShimmerBox(
     modifier: Modifier = Modifier,
@@ -314,14 +327,18 @@ fun ShimmerBox(
 
 @Composable
 fun ExperienceShimmerCard(modifier: Modifier = Modifier) {
-    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        ShimmerBox(
-            modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
-            shape = RoundedCornerShape(20.dp)
-        )
-        ShimmerBox(modifier = Modifier.fillMaxWidth(0.50f).height(14.dp))
-        ShimmerBox(modifier = Modifier.fillMaxWidth(0.85f).height(22.dp))
-        ShimmerBox(modifier = Modifier.fillMaxWidth(0.35f).height(14.dp))
+    GlassSurface(modifier = modifier.fillMaxWidth()) {
+        Column {
+            ShimmerBox(
+                modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
+                shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
+            )
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ShimmerBox(modifier = Modifier.fillMaxWidth(0.50f).height(14.dp))
+                ShimmerBox(modifier = Modifier.fillMaxWidth(0.85f).height(20.dp))
+                ShimmerBox(modifier = Modifier.fillMaxWidth(0.35f).height(14.dp))
+            }
+        }
     }
 }
 
@@ -337,7 +354,7 @@ fun UserInitialAvatar(
             .size(size)
             .clip(CircleShape)
             .background(MaterialTheme.colorScheme.primaryContainer)
-            .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f), CircleShape),
+            .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f), CircleShape),
         contentAlignment = Alignment.Center
     ) {
         Text(
@@ -406,126 +423,77 @@ fun CategoryChipRow(
                 },
                 label = { Text(category) },
                 colors = FilterChipDefaults.filterChipColors(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     selectedContainerColor = MaterialTheme.colorScheme.primary,
-                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                    selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary
+                    selectedLabelColor = Color.White,
+                    selectedLeadingIconColor = Color.White
                 )
             )
         }
     }
 }
 
-/** Editorial card with distinct hierarchy: featured lead uses taller hero glass framing. */
+/** PlayMate FeaturedFacilityCard-style horizontal card for Home's Featured carousel. */
 @Composable
-fun ExperienceCard(
+fun FeaturedExperienceCard(
     experience: Experience,
     onClick: () -> Unit,
-    featured: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val feedback = LocalUiFeedback.current
-    val photoRatio = if (featured) 16f / 10f else 16f / 9f
-
-    Column(
+    Card(
         modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
+            .width(252.dp)
+            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(18.dp))
             .clickable {
                 feedback?.click()
                 onClick()
-            }
-            .padding(bottom = 4.dp)
+            },
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(photoRatio)
-                .clip(RoundedCornerShape(20.dp))
-        ) {
-            AsyncImage(
-                model = experience.imageUrl,
-                contentDescription = experience.title,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(96.dp)
-                    .align(Alignment.BottomCenter)
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(Color.Transparent, Color(0xAA0E120F))
+        Column {
+            Box(modifier = Modifier.fillMaxWidth().height(138.dp)) {
+                AsyncImage(
+                    model = experience.imageUrl,
+                    contentDescription = experience.title,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+                GlassPhotoPill(modifier = Modifier.align(Alignment.TopStart).padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            painter = painterResource(categoryIconRes(experience.category)),
+                            contentDescription = null,
+                            tint = PrimaryGreen,
+                            modifier = Modifier.size(13.dp)
                         )
-                    )
-            )
-
-            GlassPhotoPill(modifier = Modifier.align(Alignment.TopStart).padding(12.dp)) {
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            text = experience.category,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = Color.White
+                        )
+                    }
+                }
+            }
+            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = experience.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
-                        painter = painterResource(categoryIconRes(experience.category)),
+                        imageVector = Icons.Default.LocationOn,
                         contentDescription = null,
-                        tint = Color.White,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(14.dp)
                     )
-                    Spacer(Modifier.width(5.dp))
-                    Text(
-                        text = experience.category,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = Color.White
-                    )
-                }
-            }
-
-            GlassPhotoPill(modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp)) {
-                Text(
-                    text = "${formatInr(experience.pricePerPerson)} / person",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = Color.White
-                )
-            }
-
-            if (featured) {
-                Row(
-                    modifier = Modifier.align(Alignment.BottomStart).padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.LocationOn,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(15.dp)
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    Text(
-                        text = experience.location,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = Color.White
-                    )
-                }
-            }
-        }
-
-        Spacer(Modifier.height(10.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (!featured) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.LocationOn,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(15.dp)
-                    )
-                    Spacer(Modifier.width(4.dp))
+                    Spacer(Modifier.width(3.dp))
                     Text(
                         text = experience.location,
                         style = MaterialTheme.typography.bodyMedium,
@@ -534,310 +502,156 @@ fun ExperienceCard(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                Spacer(Modifier.width(8.dp))
-            } else {
-                Text(
-                    text = "Hosted by ${experience.hostName}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.height(2.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "${formatInr(experience.pricePerPerson)} / person",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.Star, null, tint = AccentOrange, modifier = Modifier.size(14.dp))
+                        Spacer(Modifier.width(3.dp))
+                        Text(
+                            text = String.format(Locale.US, "%.1f", experience.rating),
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
+                }
             }
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = Icons.Default.Star,
-                    contentDescription = null,
-                    tint = Color(0xFFFBBF24),
-                    modifier = Modifier.size(15.dp)
-                )
-                Spacer(Modifier.width(4.dp))
-                Text(
-                    text = String.format(Locale.US, "%.1f (%d)", experience.rating, experience.reviewsCount),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            }
-        }
-
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = experience.title,
-            style = if (featured) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 4.dp)
-        )
-
-        if (!featured) {
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = "Hosted by ${experience.hostName}",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 4.dp)
-            )
         }
     }
 }
 
-/** Instagram-style edge-to-edge feed post for Home: Host header + full-bleed photo + actions + caption. */
+/** PlayMate FacilityItem-style card for Explore & Home vertical lists. */
 @Composable
-fun FeedPostCard(
+fun ExperienceCard(
     experience: Experience,
-    isFollowingHost: Boolean,
-    isOwnHost: Boolean,
-    onOpenDetail: () -> Unit,
-    onOpenHost: (String) -> Unit,
-    onToggleFollow: (String) -> Unit,
-    onOpenChat: () -> Unit,
+    onClick: () -> Unit,
+    featured: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val feedback = LocalUiFeedback.current
-    val ringBrush = SunsetGradient
-    val followInteraction = remember { MutableInteractionSource() }
-    val followPressed by followInteraction.collectIsPressedAsState()
-    val followScale by animateFloatAsState(
-        targetValue = if (followPressed) 0.92f else 1f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
-        label = "followScale"
-    )
-
-    Column(modifier = modifier.fillMaxWidth()) {
-        // Post header: avatar + host name + location + Follow button
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
+    Card(
+        modifier = modifier
+            .fillMaxWidth()
+            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(18.dp))
+            .clickable {
+                feedback?.click()
+                onClick()
+            },
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Column {
+            Box(
                 modifier = Modifier
-                    .weight(1f)
-                    .clickable(enabled = experience.hostId != null) {
-                        feedback?.click()
-                        experience.hostId?.let(onOpenHost)
-                    }
+                    .fillMaxWidth()
+                    .aspectRatio(if (featured) 16f / 10f else 16f / 9f)
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .border(2.dp, ringBrush, CircleShape)
-                        .padding(3.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    UserInitialAvatar(name = experience.hostName, size = 34.dp)
-                }
-                Spacer(Modifier.width(10.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = experience.hostName,
-                        style = MaterialTheme.typography.titleMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = experience.location,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-
-            if (!isOwnHost && experience.hostId != null) {
-                Spacer(Modifier.width(8.dp))
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = if (isFollowingHost) {
-                        MaterialTheme.colorScheme.surfaceVariant
-                    } else {
-                        SunriseCoral.copy(alpha = 0.14f)
-                    },
-                    modifier = Modifier
-                        .scale(followScale)
-                        .clip(RoundedCornerShape(10.dp))
-                        .border(
-                            width = 1.dp,
-                            color = if (isFollowingHost) MaterialTheme.colorScheme.outline else SunriseCoral.copy(alpha = 0.55f),
-                            shape = RoundedCornerShape(10.dp)
-                        )
-                        .clickable(interactionSource = followInteraction, indication = null) {
-                            feedback?.click()
-                            onToggleFollow(experience.hostId)
-                        }
-                ) {
-                    Text(
-                        text = if (isFollowingHost) "Following" else "Follow",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = if (isFollowingHost) MaterialTheme.colorScheme.onSurface else SunriseCoral,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
-                    )
-                }
-            }
-        }
-
-        // Full-bleed edge-to-edge media (4:3 mobile feed proportion)
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(4f / 3f)
-                .clickable {
-                    feedback?.click()
-                    onOpenDetail()
-                }
-        ) {
-            AsyncImage(
-                model = experience.imageUrl,
-                contentDescription = experience.title,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
-            GlassPhotoPill(modifier = Modifier.align(Alignment.TopStart).padding(12.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        painter = painterResource(categoryIconRes(experience.category)),
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Spacer(Modifier.width(5.dp))
-                    Text(
-                        text = experience.category,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = Color.White
-                    )
-                }
-            }
-            GlassPhotoPill(modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp)) {
-                Text(
-                    text = "${formatInr(experience.pricePerPerson)} / person",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = Color.White
+                AsyncImage(
+                    model = experience.imageUrl,
+                    contentDescription = experience.title,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
                 )
-            }
-        }
-
-        // Instagram-style action icon row under photo
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(SunsetGradient)
-                        .clickable {
-                            feedback?.click()
-                            onOpenDetail()
-                        }
-                        .padding(horizontal = 12.dp, vertical = 6.dp)
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_nav_ticket),
-                        contentDescription = "Claim spot",
-                        tint = Color.White,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(Modifier.width(5.dp))
+                GlassPhotoPill(modifier = Modifier.align(Alignment.TopStart).padding(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            painter = painterResource(categoryIconRes(experience.category)),
+                            contentDescription = null,
+                            tint = PrimaryGreen,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(Modifier.width(5.dp))
+                        Text(
+                            text = experience.category,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = Color.White
+                        )
+                    }
+                }
+                GlassPhotoPill(modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp)) {
                     Text(
-                        text = "Claim spot",
+                        text = "${formatInr(experience.pricePerPerson)} / person",
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
-                        color = Color.White
-                    )
-                }
-
-                if (!isOwnHost && experience.hostId != null) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_nav_chat),
-                        contentDescription = "Message host",
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier
-                            .size(22.dp)
-                            .clickable {
-                                feedback?.click()
-                                onOpenChat()
-                            }
-                    )
-                }
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Default.Star,
-                        contentDescription = null,
-                        tint = Color(0xFFFBBF24),
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    Text(
-                        text = String.format(Locale.US, "%.1f (%d)", experience.rating, experience.reviewsCount),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = PrimaryGreen
                     )
                 }
             }
 
-            Surface(
-                shape = RoundedCornerShape(50),
-                color = SunriseCoral.copy(alpha = 0.14f)
-            ) {
-                Text(
-                    text = if (experience.reviewsCount >= 50) "Hot · ${experience.reviewsCount} joined" else "Up to ${experience.maxGuests} spots",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = SunriseCoral,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                )
-            }
-        }
-
-        // Caption block
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable {
-                    feedback?.click()
-                    onOpenDetail()
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                        Icon(
+                            imageVector = Icons.Default.LocationOn,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            text = experience.location,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.Star, null, tint = AccentOrange, modifier = Modifier.size(15.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            text = String.format(Locale.US, "%.1f (%d)", experience.rating, experience.reviewsCount),
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
                 }
-                .padding(horizontal = 14.dp)
-                .padding(bottom = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Text(
-                text = experience.title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-            if (!experience.description.isNullOrBlank()) {
+
                 Text(
-                    text = experience.description,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    text = experience.title,
+                    style = MaterialTheme.typography.titleLarge,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Hosted by ${experience.hostName}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer
+                    ) {
+                        Text(
+                            text = "Book now",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        )
+                    }
+                }
             }
         }
     }
@@ -848,7 +662,7 @@ fun ErrorBanner(message: String, modifier: Modifier = Modifier) {
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.error.copy(alpha = 0.12f)
+        color = MaterialTheme.colorScheme.error.copy(alpha = 0.14f)
     ) {
         Text(
             text = message,

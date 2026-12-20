@@ -13,101 +13,86 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
-/** Three-way theme mode matching the website's System / Light / Dark switcher. */
+/** Three-way theme mode (PlayMate Dark is the default signature appearance). */
 enum class ThemeMode(val label: String) {
     SYSTEM("System"),
     LIGHT("Light"),
     DARK("Dark")
 }
 
-// Golden-Hour Trail Brand Accents
-val SunriseCoral = Color(0xFFFF6B35)
-val WarmAmber = Color(0xFFF59E0B)
-val ElectricEmerald = Color(0xFF10B981)
+// PlayMate Exact Color Tokens (extracted from PlayMate.apk ColorKt)
+val PrimaryGreen = Color(0xFF2ECC71)
+val SecondaryGreen = Color(0xFF27AE60)
+val PrimaryDark = Color(0xFF1B1F23)
+val BackgroundDark = Color(0xFF0F1215)
+val SurfaceDark = Color(0xFF1C2127)
+val CardBackground = Color(0xFF252B32)
+val TextPrimary = Color(0xFFFFFFFF)
+val TextSecondary = Color(0xFFA0AEC0)
+val AccentOrange = Color(0xFFE67E22)
 
-val SunsetGradient = Brush.linearGradient(
-    colors = listOf(SunriseCoral, WarmAmber)
+// Brand Logo & CTA Gradients matching PlayMate
+val PlayMateLogoGradient = Brush.linearGradient(
+    colors = listOf(PrimaryGreen, AccentOrange)
 )
 
-val EmeraldGradient = Brush.linearGradient(
-    colors = listOf(ElectricEmerald, Color(0xFF059669))
+val PlayMateGreenGradient = Brush.linearGradient(
+    colors = listOf(PrimaryGreen, SecondaryGreen)
 )
 
-// Light Tokens (Warm Ivory + Vibrant Pine + Sunrise Coral)
-val LightCanvas = Color(0xFFFCFBF8)
-val LightCard = Color(0xFFFFFFFF)
-val LightCardSubtle = Color(0xFFF5F2EA)
-val LightBorder = Color(0xFFE7E2D8)
-val LightTextPrimary = Color(0xFF151716)
-val LightTextMuted = Color(0xFF5D605B)
-val LightPrimary = Color(0xFF15803D)
-val LightBadgeBg = Color(0xFFEBF7F0)
-val LightBadgeText = Color(0xFF14532D)
-
-// Dark Tokens (Obsidian + Electric Emerald + Sunrise Coral)
-val DarkCanvas = Color(0xFF0B0D0C)
-val DarkCard = Color(0xFF141816)
-val DarkCardSubtle = Color(0xFF1B211E)
-val DarkBorder = Color(0xFF252E29)
-val DarkTextPrimary = Color(0xFFF4F6F4)
-val DarkTextMuted = Color(0xFFA2AAA4)
-val DarkPrimary = ElectricEmerald
-val DarkPrimaryText = Color(0xFF06130D)
-val DarkBadgeBg = Color(0xFF13241B)
-
-private val LightColors = lightColorScheme(
-    primary = LightPrimary,
+private val PlayMateDarkColors = darkColorScheme(
+    primary = PrimaryGreen,
     onPrimary = Color.White,
-    primaryContainer = LightBadgeBg,
-    onPrimaryContainer = LightBadgeText,
-    secondary = SunriseCoral,
+    primaryContainer = Color(0xFF193526),
+    onPrimaryContainer = PrimaryGreen,
+    secondary = SecondaryGreen,
     onSecondary = Color.White,
-    tertiary = WarmAmber,
-    onTertiary = Color(0xFF1F1300),
-    background = LightCanvas,
-    onBackground = LightTextPrimary,
-    surface = LightCard,
-    onSurface = LightTextPrimary,
-    surfaceVariant = LightCardSubtle,
-    onSurfaceVariant = LightTextMuted,
-    outline = LightBorder,
+    tertiary = AccentOrange,
+    onTertiary = Color.White,
+    background = BackgroundDark,
+    onBackground = TextPrimary,
+    surface = SurfaceDark,
+    onSurface = TextPrimary,
+    surfaceVariant = CardBackground,
+    onSurfaceVariant = TextSecondary,
+    outline = Color(0xFF333C45),
+    error = Color(0xFFEF4444),
+    onError = Color.White
+)
+
+private val PlayMateLightColors = lightColorScheme(
+    primary = SecondaryGreen,
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFFE8F8EF),
+    onPrimaryContainer = Color(0xFF14532D),
+    secondary = PrimaryGreen,
+    onSecondary = Color.White,
+    tertiary = AccentOrange,
+    onTertiary = Color.White,
+    background = Color(0xFFF6F8FA),
+    onBackground = PrimaryDark,
+    surface = Color.White,
+    onSurface = PrimaryDark,
+    surfaceVariant = Color(0xFFEDF1F5),
+    onSurfaceVariant = Color(0xFF5A6572),
+    outline = Color(0xFFD8E0E8),
     error = Color(0xFFDC2626),
     onError = Color.White
 )
 
-private val DarkColors = darkColorScheme(
-    primary = DarkPrimary,
-    onPrimary = DarkPrimaryText,
-    primaryContainer = DarkBadgeBg,
-    onPrimaryContainer = DarkPrimary,
-    secondary = SunriseCoral,
-    onSecondary = Color.White,
-    tertiary = WarmAmber,
-    onTertiary = Color(0xFF1F1300),
-    background = DarkCanvas,
-    onBackground = DarkTextPrimary,
-    surface = DarkCard,
-    onSurface = DarkTextPrimary,
-    surfaceVariant = DarkCardSubtle,
-    onSurfaceVariant = DarkTextMuted,
-    outline = DarkBorder,
-    error = Color(0xFFF87171),
-    onError = Color(0xFF1F0909)
-)
-
 private val CommunityTypography = Typography(
     headlineLarge = TextStyle(
-        fontFamily = FontFamily.Serif,
+        fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Bold,
-        fontSize = 25.sp,
-        lineHeight = 31.sp,
+        fontSize = 26.sp,
+        lineHeight = 32.sp,
         letterSpacing = (-0.3).sp
     ),
     headlineMedium = TextStyle(
-        fontFamily = FontFamily.Serif,
+        fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Bold,
-        fontSize = 21.sp,
-        lineHeight = 27.sp
+        fontSize = 22.sp,
+        lineHeight = 28.sp
     ),
     titleLarge = TextStyle(
         fontFamily = FontFamily.SansSerif,
@@ -143,7 +128,7 @@ private val CommunityTypography = Typography(
 
 @Composable
 fun CommunityTheme(
-    themeMode: ThemeMode = ThemeMode.SYSTEM,
+    themeMode: ThemeMode = ThemeMode.DARK,
     content: @Composable () -> Unit
 ) {
     val useDark = when (themeMode) {
@@ -153,7 +138,7 @@ fun CommunityTheme(
     }
 
     MaterialTheme(
-        colorScheme = if (useDark) DarkColors else LightColors,
+        colorScheme = if (useDark) PlayMateDarkColors else PlayMateLightColors,
         typography = CommunityTypography,
         content = content
     )

@@ -1,8 +1,5 @@
 package com.community.android.ui.screens
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -18,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -26,13 +22,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -44,34 +40,27 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import coil3.compose.AsyncImage
 import com.community.android.R
 import com.community.android.data.CommunityRepository
 import com.community.android.data.Experience
+import com.community.android.ui.components.CategoryChipRow
 import com.community.android.ui.components.ErrorBanner
+import com.community.android.ui.components.ExperienceCard
 import com.community.android.ui.components.ExperienceShimmerCard
-import com.community.android.ui.components.FeedPostCard
-import com.community.android.ui.components.GlassPhotoPill
-import com.community.android.ui.components.GradientActionButton
+import com.community.android.ui.components.FeaturedExperienceCard
 import com.community.android.ui.components.LocalUiFeedback
 import com.community.android.ui.components.UserInitialAvatar
-import com.community.android.ui.components.formatInr
 import com.community.android.ui.components.toReadableMessage
-import com.community.android.ui.theme.SunriseCoral
-import com.community.android.ui.theme.SunsetGradient
+import com.community.android.ui.theme.AccentOrange
+import com.community.android.ui.theme.PrimaryGreen
 import kotlinx.coroutines.launch
 
-/** Instagram-inspired Home Feed: top action bar, Host Stories rail, and full-width feed posts. */
+/** PlayMate-inspired Home dashboard: greeting header, services grid, active bookings banner, featured carousel, and listings. */
 @Composable
 fun ExploreScreen(
     repository: CommunityRepository,
@@ -82,16 +71,24 @@ fun ExploreScreen(
     onOpenBookings: () -> Unit,
     onOpenChat: (experienceId: String, peerId: String, peerName: String, experienceTitle: String) -> Unit,
     onRequireAuth: () -> Unit,
+    onOpenExploreTab: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val feedback = LocalUiFeedback.current
-    val currentUserId = repository.currentUser()?.id
     var allExperiences by remember { mutableStateOf<List<Experience>>(emptyList()) }
-    var followedHostIds by remember { mutableStateOf<Set<String>>(emptySet()) }
-    var activeStoryExperience by remember { mutableStateOf<Experience?>(null) }
+    var selectedCategory by remember { mutableStateOf("All") }
     var isLoading by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+
+    val currentUser = remember(isAuthenticated) { repository.currentUser() }
+    val displayName = remember(isAuthenticated, currentUser) {
+        if (isAuthenticated) {
+            repository.currentUserDisplayName(currentUser).substringBefore(" ").ifBlank { "Explorer" }
+        } else {
+            "Explorer"
+        }
+    }
 
     fun loadFeed() {
         scope.launch {
@@ -99,15 +96,8 @@ fun ExploreScreen(
             errorMessage = null
             try {
                 allExperiences = repository.fetchExperiences()
-                if (isAuthenticated) {
-                    followedHostIds = runCatching {
-                        repository.fetchFollowedHosts().map { it.id }.toSet()
-                    }.getOrDefault(emptySet())
-                } else {
-                    followedHostIds = emptySet()
-                }
             } catch (e: Exception) {
-                errorMessage = e.toReadableMessage("Failed to load feed.")
+                errorMessage = e.toReadableMessage("Failed to load experiences.")
             } finally {
                 isLoading = false
             }
@@ -116,347 +106,463 @@ fun ExploreScreen(
 
     LaunchedEffect(isAuthenticated) { loadFeed() }
 
-    val hostStories = remember(allExperiences) {
-        allExperiences
-            .filter { !it.hostId.isNullOrBlank() }
-            .distinctBy { it.hostId }
+    val featuredExperiences = remember(allExperiences) {
+        allExperiences.sortedByDescending { it.rating }.take(5)
+    }
+
+    val filteredExperiences = remember(allExperiences, selectedCategory) {
+        if (selectedCategory.equals("All", ignoreCase = true)) {
+            allExperiences
+        } else {
+            allExperiences.filter { it.category.equals(selectedCategory, ignoreCase = true) }
+        }
     }
 
     LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 104.dp)
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
+        contentPadding = PaddingValues(top = 14.dp, bottom = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
-        // Instagram-style Top App Bar: + Host | Community | Ticket Pass
+        // PlayMate Top Greeting Header
         item {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                    .padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = {
-                    feedback?.click()
-                    onOpenHostTab()
-                }) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_plus),
-                        contentDescription = "Host experience",
-                        tint = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
                     Image(
                         painter = painterResource(R.drawable.ic_brand_logo),
                         contentDescription = "Community logo",
-                        modifier = Modifier.size(30.dp)
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = "Community",
-                        style = MaterialTheme.typography.headlineLarge,
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-                }
-
-                IconButton(onClick = {
-                    feedback?.click()
-                    onOpenBookings()
-                }) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_nav_ticket),
-                        contentDescription = "My bookings and tickets",
-                        tint = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
-            }
-        }
-
-        // Stories-style Host Highlights Rail
-        item {
-            val storyRing = SunsetGradient
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                item {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier
-                            .width(72.dp)
-                            .clickable {
-                                feedback?.click()
-                                onOpenHostTab()
-                            }
-                    ) {
-                        Box(modifier = Modifier.size(66.dp)) {
-                            Box(
-                                modifier = Modifier
-                                    .size(64.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.surfaceVariant),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                UserInitialAvatar(
-                                    name = repository.currentUserDisplayName(),
-                                    size = 64.dp
-                                )
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .size(22.dp)
-                                    .align(Alignment.BottomEnd)
-                                    .clip(CircleShape)
-                                    .background(SunsetGradient)
-                                    .border(2.dp, MaterialTheme.colorScheme.background, CircleShape),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_plus),
-                                    contentDescription = "Add hosting",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(13.dp)
-                                )
-                            }
-                        }
-                        Spacer(Modifier.height(5.dp))
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                    )
+                    Column {
                         Text(
-                            text = "Host yours",
-                            style = MaterialTheme.typography.labelMedium,
+                            text = "Welcome back, $displayName",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "Find your crew & book local spots",
+                            style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            textAlign = TextAlign.Center
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
 
-                items(hostStories, key = { it.hostId ?: it.id }) { exp ->
-                    val hostId = exp.hostId ?: return@items
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(
+                        onClick = {
+                            feedback?.click()
+                            loadFeed()
+                        },
                         modifier = Modifier
-                            .width(72.dp)
-                            .clickable {
-                                feedback?.click()
-                                activeStoryExperience = exp
-                            }
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(MaterialTheme.colorScheme.surface)
+                            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp))
                     ) {
+                        Icon(
+                            imageVector = Icons.Default.Refresh,
+                            contentDescription = "Refresh",
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+
+                    if (isAuthenticated) {
                         Box(
                             modifier = Modifier
-                                .size(66.dp)
                                 .clip(CircleShape)
-                                .border(2.5.dp, storyRing, CircleShape)
-                                .padding(4.dp)
+                                .clickable {
+                                    feedback?.click()
+                                    onOpenBookings()
+                                }
                         ) {
-                            AsyncImage(
-                                model = exp.imageUrl,
-                                contentDescription = exp.hostName,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize().clip(CircleShape)
+                            UserInitialAvatar(name = displayName, size = 40.dp)
+                        }
+                    } else {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = PrimaryGreen,
+                            modifier = Modifier.clickable {
+                                feedback?.click()
+                                onRequireAuth()
+                            }
+                        ) {
+                            Text(
+                                text = "Sign In",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
                             )
                         }
-                        Spacer(Modifier.height(5.dp))
-                        Text(
-                            text = exp.hostName,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            textAlign = TextAlign.Center
-                        )
                     }
                 }
             }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
         }
 
-        if (errorMessage != null) {
+        // PlayMate "Our Services" Quick Action Grid
+        item {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = "Our Services",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    fontWeight = FontWeight.Bold
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    ServiceQuickTile(
+                        title = "Explore",
+                        subtitle = "Find events",
+                        iconRes = R.drawable.ic_compass,
+                        accent = PrimaryGreen,
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            feedback?.click()
+                            onOpenExploreTab()
+                        }
+                    )
+                    ServiceQuickTile(
+                        title = "Bookings",
+                        subtitle = "QR passes",
+                        iconRes = R.drawable.ic_nav_ticket,
+                        accent = AccentOrange,
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            feedback?.click()
+                            onOpenBookings()
+                        }
+                    )
+                    ServiceQuickTile(
+                        title = "Host Spot",
+                        subtitle = "List event",
+                        iconRes = R.drawable.ic_plus,
+                        accent = PrimaryGreen,
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            feedback?.click()
+                            onOpenHostTab()
+                        }
+                    )
+                }
+            }
+        }
+
+        // PlayMate "Active Bookings" Banner Card
+        item {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .border(
+                        width = 1.dp,
+                        color = MaterialTheme.colorScheme.outline,
+                        shape = RoundedCornerShape(20.dp)
+                    )
+                    .clip(RoundedCornerShape(20.dp))
+                    .clickable {
+                        feedback?.click()
+                        onOpenBookings()
+                    },
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surface
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(46.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(PrimaryGreen.copy(alpha = 0.16f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_nav_ticket),
+                            contentDescription = "Active Bookings",
+                            tint = PrimaryGreen,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Active Bookings",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "View your reservations & offline QR passes",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = PrimaryGreen
+                    )
+                }
+            }
+        }
+
+        errorMessage?.let { msg ->
             item {
-                Box(Modifier.padding(16.dp)) { ErrorBanner(errorMessage!!) }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ErrorBanner(msg)
+                    OutlinedButton(onClick = { loadFeed() }) {
+                        Text("Retry")
+                    }
+                }
+            }
+        }
+
+        // PlayMate "Featured" Horizontal Carousel + "See All"
+        if (!isLoading && featuredExperiences.isNotEmpty()) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Featured Experiences",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "See All",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = PrimaryGreen,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable {
+                                    feedback?.click()
+                                    onOpenExploreTab()
+                                }
+                                .padding(horizontal = 6.dp, vertical = 4.dp)
+                        )
+                    }
+
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        items(featuredExperiences, key = { "featured-${it.id}" }) { exp ->
+                            FeaturedExperienceCard(
+                                experience = exp,
+                                onClick = {
+                                    feedback?.click()
+                                    onOpenExperience(exp.id)
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Category Filter & Section Heading
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Popular Near You",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        fontWeight = FontWeight.Bold
+                    )
+                    if (!isLoading) {
+                        Text(
+                            text = "${filteredExperiences.size} spots",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                CategoryChipRow(
+                    selectedCategory = selectedCategory,
+                    onSelectCategory = {
+                        feedback?.click()
+                        selectedCategory = it
+                    }
+                )
             }
         }
 
         if (isLoading) {
-            items(2) {
-                Box(Modifier.padding(16.dp)) { ExperienceShimmerCard() }
+            items(3) {
+                Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                    ExperienceShimmerCard()
+                }
             }
-        } else {
-            items(allExperiences, key = { it.id }) { exp ->
-                val isOwn = currentUserId != null && currentUserId == exp.hostId
-                val isFollowing = exp.hostId != null && followedHostIds.contains(exp.hostId)
-                FeedPostCard(
-                    experience = exp,
-                    isFollowingHost = isFollowing,
-                    isOwnHost = isOwn,
-                    onOpenDetail = { onOpenExperience(exp.id) },
-                    onOpenHost = { hid -> onOpenHostProfile(hid) },
-                    onToggleFollow = { hid ->
-                        if (!isAuthenticated) {
-                            onRequireAuth()
-                            return@FeedPostCard
-                        }
-                        val wasFollowing = followedHostIds.contains(hid)
-                        followedHostIds = if (wasFollowing) followedHostIds - hid else followedHostIds + hid
-                        scope.launch {
-                            try {
-                                val nowFollowing = repository.toggleFollowHost(hid)
-                                followedHostIds = if (nowFollowing) followedHostIds + hid else followedHostIds - hid
-                            } catch (_: Exception) {
-                                followedHostIds = if (wasFollowing) followedHostIds + hid else followedHostIds - hid
+        } else if (filteredExperiences.isEmpty()) {
+            item {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(20.dp)),
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surface
+                ) {
+                    Column(
+                        modifier = Modifier.padding(24.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = "No experiences in this category",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "Switch back to All or host a new local experience for your community.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = PrimaryGreen,
+                            modifier = Modifier.clickable {
+                                feedback?.click()
+                                onOpenHostTab()
                             }
-                        }
-                    },
-                    onOpenChat = {
-                        if (!isAuthenticated) {
-                            onRequireAuth()
-                        } else if (exp.hostId != null) {
-                            onOpenChat(exp.id, exp.hostId, exp.hostName, exp.title)
+                        ) {
+                            Text(
+                                text = "Host an Experience",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                            )
                         }
                     }
-                )
-                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
+                }
+            }
+        } else {
+            items(filteredExperiences, key = { it.id }) { exp ->
+                Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                    ExperienceCard(
+                        experience = exp,
+                        featured = exp.rating >= 4.8,
+                        onClick = {
+                            feedback?.click()
+                            onOpenExperience(exp.id)
+                        }
+                    )
+                }
             }
         }
-    }
-
-    activeStoryExperience?.let { storyExp ->
-        HostStoryHighlightDialog(
-            experience = storyExp,
-            onDismiss = { activeStoryExperience = null },
-            onClaimSpot = {
-                activeStoryExperience = null
-                onOpenExperience(storyExp.id)
-            },
-            onViewHost = {
-                activeStoryExperience = null
-                storyExp.hostId?.let(onOpenHostProfile)
-            }
-        )
     }
 }
 
 @Composable
-private fun HostStoryHighlightDialog(
-    experience: Experience,
-    onDismiss: () -> Unit,
-    onClaimSpot: () -> Unit,
-    onViewHost: () -> Unit
+private fun ServiceQuickTile(
+    title: String,
+    subtitle: String,
+    iconRes: Int,
+    accent: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    val progress = remember(experience.id) { Animatable(0f) }
-    LaunchedEffect(experience.id) {
-        progress.snapTo(0f)
-        progress.animateTo(1f, animationSpec = tween(durationMillis = 5500, easing = LinearEasing))
-        onDismiss()
-    }
-
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
-        Box(modifier = Modifier.fillMaxSize().background(Color(0xFF0B0D0C))) {
-            AsyncImage(
-                model = experience.imageUrl,
-                contentDescription = experience.title,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
+    Surface(
+        modifier = modifier
+            .border(
+                width = 1.dp,
+                color = MaterialTheme.colorScheme.outline,
+                shape = RoundedCornerShape(18.dp)
             )
+            .clip(RoundedCornerShape(18.dp))
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surface
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
             Box(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(Color(0x99000000), Color.Transparent, Color(0xDD0B0D0C))
-                        )
-                    )
-            )
-
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .statusBarsPadding()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.SpaceBetween
+                    .size(38.dp)
+                    .clip(RoundedCornerShape(11.dp))
+                    .background(accent.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    LinearProgressIndicator(
-                        progress = { progress.value },
-                        color = SunriseCoral,
-                        trackColor = Color.White.copy(alpha = 0.25f),
-                        modifier = Modifier.fillMaxWidth().height(3.dp).clip(CircleShape)
-                    )
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.clickable(onClick = onViewHost)
-                        ) {
-                            UserInitialAvatar(name = experience.hostName, size = 40.dp)
-                            Spacer(Modifier.width(10.dp))
-                            Column {
-                                Text(
-                                    text = experience.hostName,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = Color.White
-                                )
-                                Text(
-                                    text = experience.location,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = Color.White.copy(alpha = 0.8f)
-                                )
-                            }
-                        }
-                        IconButton(onClick = onDismiss) {
-                            Icon(Icons.Default.Close, contentDescription = "Close", tint = Color.White)
-                        }
-                    }
-                }
-
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    GlassPhotoPill {
-                        Text(
-                            text = "${experience.category} · ${formatInr(experience.pricePerPerson)} / person",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = Color.White
-                        )
-                    }
-                    Text(
-                        text = experience.title,
-                        style = MaterialTheme.typography.headlineLarge,
-                        color = Color.White
-                    )
-                    if (!experience.description.isNullOrBlank()) {
-                        Text(
-                            text = experience.description,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = Color.White.copy(alpha = 0.88f),
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    Spacer(Modifier.height(4.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedButton(
-                            onClick = onViewHost,
-                            modifier = Modifier.weight(1f).height(50.dp),
-                            shape = RoundedCornerShape(16.dp)
-                        ) {
-                            Text("Host profile", color = Color.White)
-                        }
-                        GradientActionButton(
-                            text = "Claim your spot",
-                            onClick = onClaimSpot,
-                            modifier = Modifier.weight(1.4f)
-                        )
-                    }
-                }
+                Icon(
+                    painter = painterResource(iconRes),
+                    contentDescription = title,
+                    tint = accent,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
     }

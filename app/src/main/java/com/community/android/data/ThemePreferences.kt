@@ -19,7 +19,7 @@ class ThemePreferences(private val context: Context) {
 
     val themeMode: Flow<ThemeMode> = context.themeDataStore.data.map { prefs ->
         val raw = prefs[themeKey]
-        ThemeMode.entries.firstOrNull { it.name == raw } ?: ThemeMode.SYSTEM
+        ThemeMode.entries.firstOrNull { it.name == raw } ?: ThemeMode.DARK
     }
 
     val sfxEnabled: Flow<Boolean> = context.themeDataStore.data.map { prefs ->

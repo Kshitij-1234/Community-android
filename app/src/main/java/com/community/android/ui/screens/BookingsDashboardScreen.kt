@@ -87,8 +87,8 @@ import com.community.android.ui.components.formatTripCountdown
 import com.community.android.ui.components.generateQrBitmap
 import com.community.android.ui.components.parseTicketQrPayload
 import com.community.android.ui.components.toReadableMessage
-import com.community.android.ui.theme.SunriseCoral
-import com.community.android.ui.theme.SunsetGradient
+import com.community.android.ui.theme.AccentOrange
+import com.community.android.ui.theme.PlayMateGreenGradient
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
@@ -534,7 +534,7 @@ private fun BookingCard(
                 Text(
                     text = "${booking.bookingDate} (${formatTripCountdown(booking.bookingDate)})",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = SunriseCoral,
+                    color = AccentOrange,
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
@@ -615,7 +615,7 @@ private fun TicketPassDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(14.dp))
-                        .background(SunsetGradient)
+                        .background(PlayMateGreenGradient)
                         .padding(horizontal = 14.dp, vertical = 10.dp)
                 ) {
                     Column {

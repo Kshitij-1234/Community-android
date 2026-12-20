@@ -31,7 +31,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val repository = remember { CommunityRepository() }
-            val themeMode by themePrefs.themeMode.collectAsState(initial = ThemeMode.SYSTEM)
+            val themeMode by themePrefs.themeMode.collectAsState(initial = ThemeMode.DARK)
             val sfxEnabled by themePrefs.sfxEnabled.collectAsState(initial = true)
             val feedback = rememberUiFeedbackController(sfxEnabled = sfxEnabled)
             val scope = rememberCoroutineScope()

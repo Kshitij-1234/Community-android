@@ -127,7 +127,7 @@ fun ChatsInboxScreen(
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 104.dp)
+                contentPadding = PaddingValues(bottom = 16.dp)
             ) {
                 itemsIndexed(threads, key = { _, item -> "${item.experienceId}:${item.peerId}" }) { index, thread ->
                     Row(

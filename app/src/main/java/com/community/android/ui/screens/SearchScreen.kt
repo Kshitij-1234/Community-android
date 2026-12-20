@@ -89,8 +89,8 @@ fun SearchScreen(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 104.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
             Row(
@@ -98,7 +98,7 @@ fun SearchScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Search", style = MaterialTheme.typography.headlineLarge)
+                Text("Explore Experiences", style = MaterialTheme.typography.headlineLarge)
                 if (searchQuery.isNotBlank() || selectedCategory != "All") {
                     TextButton(onClick = {
                         feedback?.click()
@@ -115,7 +115,7 @@ fun SearchScreen(
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                placeholder = { Text("Search city, trek, food trail, or host") },
+                placeholder = { Text("Search by name, category, or city...") },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                 trailingIcon = {
                     if (searchQuery.isNotEmpty()) {
@@ -172,16 +172,15 @@ fun SearchScreen(
                 }
             }
         } else {
-            itemsIndexed(filtered, key = { _, item -> item.id }) { index, exp ->
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ExperienceCard(
-                        experience = exp,
-                        onClick = { onOpenExperience(exp.id) }
-                    )
-                    if (index < filtered.lastIndex) {
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+            itemsIndexed(filtered, key = { _, item -> item.id }) { _, exp ->
+                ExperienceCard(
+                    experience = exp,
+                    featured = exp.rating >= 4.8,
+                    onClick = {
+                        feedback?.click()
+                        onOpenExperience(exp.id)
                     }
-                }
+                )
             }
         }
     }
